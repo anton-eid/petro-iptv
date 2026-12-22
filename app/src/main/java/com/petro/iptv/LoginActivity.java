@@ -1,0 +1,92 @@
+package com.petro.iptv;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.TextView;
+
+/** The only screen where the three details are typed. They stay on the device. */
+public class LoginActivity extends Activity {
+
+    private Prefs prefs;
+    private EditText serverField, userField, passField;
+    private Button signIn;
+    private TextView status;
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        prefs = new Prefs(this);
+        if (prefs.hasLogin()) {
+            openChannels();
+            return;
+        }
+        setContentView(R.layout.activity_login);
+
+        serverField = (EditText) findViewById(R.id.server);
+        userField = (EditText) findViewById(R.id.username);
+        passField = (EditText) findViewById(R.id.password);
+        signIn = (Button) findViewById(R.id.signIn);
+        status = (TextView) findViewById(R.id.status);
+
+        signIn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                doLogin();
+            }
+        });
+        passField.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
+                if (actionId == EditorInfo.IME_ACTION_DONE) {
+                    doLogin();
+                    return true;
+                }
+                return false;
+            }
+        });
+        serverField.requestFocus();
+    }
+
+    private void openChannels() {
+        startActivity(new Intent(this, ChannelsActivity.class));
+        finish();
+    }
+
+    private void doLogin() {
+        final String server = serverField.getText().toString().trim();
+        final String user = userField.getText().toString().trim();
+        final String pass = passField.getText().toString();
+        if (TextUtils.isEmpty(server) || TextUtils.isEmpty(user) || TextUtils.isEmpty(pass)) {
+            status.setText(R.string.error_fields);
+            return;
+        }
+        setBusy(true);
+        status.setText(R.string.checking);
+        XtreamClient.login(server, user, pass, new XtreamClient.Cb<String>() {
+            public void ok(String base) {
+                if (isFinishing()) return;
+                prefs.saveLogin(base, user, pass);
+                openChannels();
+            }
+
+            public void fail(String message) {
+                if (isFinishing()) return;
+                setBusy(false);
+                status.setText(message);
+            }
+        });
+    }
+
+    private void setBusy(boolean busy) {
+        signIn.setEnabled(!busy);
+        signIn.setText(busy ? R.string.checking : R.string.sign_in);
+        serverField.setEnabled(!busy);
+        userField.setEnabled(!busy);
+        passField.setEnabled(!busy);
+    }
+}

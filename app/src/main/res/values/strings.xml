@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Petro IPTV</string>
+    <string name="tagline">Live TV on your television</string>
+    <string name="hint_server">Server URL, e.g. http://server:8080</string>
+    <string name="hint_user">Username</string>
+    <string name="hint_pass">Password</string>
+    <string name="sign_in">Sign in</string>
+    <string name="checking">Checking your details\u2026</string>
+    <string name="categories">CATEGORIES</string>
+    <string name="favourites">\u2605 Favourites</string>
+    <string name="channels">CHANNELS</string>
+    <string name="hint_keys">OK to watch  \u00b7  hold OK to add to favourites  \u00b7  MENU for account</string>
+    <string name="loading">Loading\u2026</string>
+    <string name="empty_category">No channels in this category.</string>
+    <string name="empty_favs">No favourites yet. Hold OK on a channel to add it.</string>
+    <string name="error_network">Could not reach the server. Check the URL and your internet.</string>
+    <string name="error_fields">Fill in all three fields.</string>
+    <string name="account">Account</string>
+    <string name="sign_out">Sign out</string>
+    <string name="cancel">Cancel</string>
+    <string name="play_error">This channel did not play.</string>
+    <string name="back_hint">BACK to go back</string>
+</resources>
