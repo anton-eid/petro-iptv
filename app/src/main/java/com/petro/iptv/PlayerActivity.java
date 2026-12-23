@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
@@ -20,6 +21,8 @@ import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
@@ -46,6 +49,38 @@ public class PlayerActivity extends Activity {
     private final List<String> urls = new ArrayList<String>();
     private int attempt;
     private final Handler ui = new Handler(Looper.getMainLooper());
+
+    // A live stream that goes quiet gets nudged back before it is called a failure.
+    private long stalledSince;
+    private int reconnects;
+
+    private final Runnable stallWatch = new Runnable() {
+        public void run() {
+            if (player == null) return;
+            if (player.getPlaybackState() == Player.STATE_BUFFERING) {
+                if (stalledSince == 0) {
+                    stalledSince = SystemClock.elapsedRealtime();
+                } else if (SystemClock.elapsedRealtime() - stalledSince > 12000) {
+                    stalledSince = 0;
+                    if (reconnects < 2) {
+                        reconnects++;
+                        chStatus.setText(R.string.reconnecting);
+                        overlay.setVisibility(View.VISIBLE);
+                        try {
+                            player.prepare();
+                        } catch (Exception ignored) {
+                        }
+                    } else {
+                        nextAttempt(null);
+                    }
+                }
+            } else {
+                stalledSince = 0;
+                if (player.getPlaybackState() == Player.STATE_READY) reconnects = 0;
+            }
+            ui.postDelayed(this, 3000);
+        }
+    };
 
     private final Runnable hideOverlay = new Runnable() {
         public void run() {
@@ -111,13 +146,26 @@ public class PlayerActivity extends Activity {
         renderers.setEnableDecoderFallback(true);
         renderers.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF);
 
-        // Small buffers: a weak television with little memory, on a live stream.
-        DefaultLoadControl load = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(6000, 16000, 800, 1600)
-                .build();
+        // A live stream gets a deep buffer so a wobble in the provider's feed is
+        // absorbed instead of shown. Films and saved files keep a smaller one, so
+        // starting stays quick and a weak television is not filled with memory.
+        boolean live = !"movie".equals(getIntent().getStringExtra("kind"))
+                && !"episode".equals(getIntent().getStringExtra("kind"))
+                && !"local".equals(getIntent().getStringExtra("kind"));
+        DefaultLoadControl.Builder lb = new DefaultLoadControl.Builder();
+        if (live) {
+            lb.setBufferDurationsMs(15000, 60000, 3000, 6000);
+        } else {
+            lb.setBufferDurationsMs(8000, 30000, 1200, 2500);
+        }
+
+        // A live feed that hiccups is retried more times before it is called a failure.
+        DefaultMediaSourceFactory sources = new DefaultMediaSourceFactory(this)
+                .setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy(live ? 8 : 3));
 
         player = new ExoPlayer.Builder(this, renderers)
-                .setLoadControl(load)
+                .setLoadControl(lb.build())
+                .setMediaSourceFactory(sources)
                 .build();
         player.setHandleAudioBecomingNoisy(true);
         player.addListener(new Player.Listener() {
@@ -142,6 +190,10 @@ public class PlayerActivity extends Activity {
         player.setMediaItem(MediaItem.fromUri(uri));
         player.prepare();
         player.setPlayWhenReady(true);
+        reconnects = 0;
+        stalledSince = 0;
+        ui.removeCallbacks(stallWatch);
+        ui.postDelayed(stallWatch, 3000);
     }
 
     private void nextAttempt(PlaybackException error) {
@@ -219,6 +271,7 @@ public class PlayerActivity extends Activity {
     }
 
     private void releasePlayer() {
+        ui.removeCallbacks(stallWatch);
         if (player != null) {
             player.release();
             player = null;

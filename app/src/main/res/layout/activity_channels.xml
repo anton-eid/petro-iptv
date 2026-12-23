@@ -75,7 +75,7 @@
                     android:ellipsize="end"
                     android:singleLine="true"
                     android:textColor="@color/ink"
-                    android:textSize="21sp"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -83,7 +83,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:textColor="@color/ink_dim"
-                    android:textSize="12sp" />
+                    android:textSize="11sp" />
 
                 <GridView
                     android:id="@+id/grid"

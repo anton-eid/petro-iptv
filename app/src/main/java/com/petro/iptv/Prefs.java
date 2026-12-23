@@ -26,6 +26,10 @@ final class Prefs {
 
     String pass() { return sp.getString("pass", ""); }
 
+    boolean httpWarnSeen() { return sp.getBoolean("httpWarnSeen", false); }
+
+    void markHttpWarnSeen() { sp.edit().putBoolean("httpWarnSeen", true).apply(); }
+
     boolean hasLogin() {
         return !server().isEmpty() && !user().isEmpty() && !pass().isEmpty();
     }

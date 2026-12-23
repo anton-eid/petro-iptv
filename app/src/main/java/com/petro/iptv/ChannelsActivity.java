@@ -112,9 +112,18 @@ public class ChannelsActivity extends Activity {
         loadingBox = findViewById(R.id.loadingBox);
         loadingText = (TextView) findViewById(R.id.loadingText);
 
-        if (prefs.server().toLowerCase(Locale.US).startsWith("http://")) {
+        // Said once, then gone: a plain http address is worth mentioning a single time.
+        if (prefs.server().toLowerCase(Locale.US).startsWith("http://") && !prefs.httpWarnSeen()) {
+            prefs.markHttpWarnSeen();
             warnLine.setText(R.string.http_warn);
             warnLine.setVisibility(View.VISIBLE);
+            warnLine.setAlpha(1f);
+            warnLine.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { hideWarn(); }
+            });
+            ui.postDelayed(new Runnable() {
+                public void run() { hideWarn(); }
+            }, 9000);
         }
 
         grid.post(new Runnable() {
@@ -522,6 +531,15 @@ public class ChannelsActivity extends Activity {
                 .show();
     }
 
+    private void hideWarn() {
+        if (warnLine == null || warnLine.getVisibility() != View.VISIBLE) return;
+        warnLine.animate().alpha(0f).setDuration(400).withEndAction(new Runnable() {
+            public void run() {
+                warnLine.setVisibility(View.GONE);
+            }
+        }).start();
+    }
+
     private void showLoading(String message) {
         loadingText.setText(message);
         loadingBox.setVisibility(View.VISIBLE);
@@ -542,14 +560,16 @@ public class ChannelsActivity extends Activity {
                 .show();
     }
 
-    /** Fit as many poster tiles across the pane as its width allows. */
+    /** More, smaller posters per row: five or six across on a phone, six on a television. */
     private void sizeGrid() {
         int avail = grid.getWidth() - grid.getPaddingLeft() - grid.getPaddingRight();
         if (avail <= 0) return;
-        int unit = Tiles.dp(this, Tiles.TILE_W + 10);
-        int cols = Math.max(2, Math.min(9, avail / unit));
+        int density = Math.max(1, Tiles.dp(this, 1));
+        int paneDp = avail / density;
+        int cols = paneDp < 480 ? 5 : 6;
+        cols = Math.max(3, Math.min(cols, paneDp / 60));
         int cell = avail / cols;
-        tileWpx = Math.max(Tiles.dp(this, 60), cell - Tiles.dp(this, 8));
+        tileWpx = Math.max(Tiles.dp(this, 44), cell - Tiles.dp(this, 6));
         tileHpx = tileWpx * Tiles.TILE_H / Tiles.TILE_W;
         grid.setNumColumns(cols);
         tileAdapter.notifyDataSetChanged();
@@ -586,15 +606,15 @@ public class ChannelsActivity extends Activity {
             } else {
                 box = new LinearLayout(ChannelsActivity.this);
                 box.setOrientation(LinearLayout.VERTICAL);
-                box.setPadding(Tiles.dp(ChannelsActivity.this, 14), Tiles.dp(ChannelsActivity.this, 10),
-                        Tiles.dp(ChannelsActivity.this, 14), Tiles.dp(ChannelsActivity.this, 10));
+                box.setPadding(Tiles.dp(ChannelsActivity.this, 10), Tiles.dp(ChannelsActivity.this, 8),
+                        Tiles.dp(ChannelsActivity.this, 10), Tiles.dp(ChannelsActivity.this, 8));
                 name = new TextView(ChannelsActivity.this);
-                name.setTextSize(16);
+                name.setTextSize(13);
                 name.setTextColor(0xFFECEFF3);
                 name.setSingleLine(true);
                 name.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 count = new TextView(ChannelsActivity.this);
-                count.setTextSize(11);
+                count.setTextSize(10);
                 count.setTextColor(0xFFB7C0CB);
                 box.addView(name);
                 box.addView(count);

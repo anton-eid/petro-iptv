@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- a phone held sideways -->
-    <dimen name="rail_width">200dp</dimen>
+    <dimen name="rail_width">168dp</dimen>
     <dimen name="form_width">420dp</dimen>
     <dimen name="tile_size">112dp</dimen>
 </resources>

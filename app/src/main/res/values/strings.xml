@@ -77,4 +77,5 @@
     <string name="delete">Delete</string>
     <string name="download_queued">Downloading starts in a moment. You can close the app.</string>
     <string name="trying">Trying %1$s</string>
+    <string name="reconnecting">Reconnecting\u2026</string>
 </resources>
