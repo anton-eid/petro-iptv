@@ -1,6 +1,9 @@
 package com.petro.iptv;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -9,11 +12,10 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
 
-import androidx.annotation.OptIn;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
-import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -22,11 +24,16 @@ import androidx.media3.ui.PlayerView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * Plays one live channel. Tries the HLS address first, then the raw TS one, then
- * the same pair over plain http, because old televisions often fail the https
- * handshake against providers that use a modern certificate.
+ * Plays one live channel.
+ *
+ * The connection is never downgraded: if the provider's address is https, the
+ * stream is fetched over https only, and if it fails the reason is shown as it
+ * is. The stream address carries the account's username and password, so
+ * quietly retrying it over plain http would put them in clear text. A plain
+ * http address is used only when the person typed one on purpose.
  */
 public class PlayerActivity extends Activity {
 
@@ -65,21 +72,18 @@ public class PlayerActivity extends Activity {
         chTitle.setText(name == null ? "" : name);
 
         Prefs prefs = new Prefs(this);
-        String base = prefs.server();
-        String u = Http.enc(prefs.user());
-        String p = Http.enc(prefs.pass());
-        String path = "/live/" + u + "/" + p + "/" + id;
-        urls.add(base + path + ".m3u8");
-        urls.add(base + path + ".ts");
-        if (base.toLowerCase().startsWith("https://")) {
-            String plain = "http://" + base.substring(8);
-            urls.add(plain + path + ".m3u8");
-            urls.add(plain + path + ".ts");
-        }
         if (id <= 0 || !prefs.hasLogin()) {
             chStatus.setText(R.string.play_error);
             return;
         }
+        String base = prefs.server();
+        String u = Http.enc(prefs.user());
+        String p = Http.enc(prefs.pass());
+        String path = "/live/" + u + "/" + p + "/" + id;
+        // Same scheme as the saved address, never switched.
+        urls.add(base + path + ".m3u8");
+        urls.add(base + path + ".ts");
+
         start();
         ui.postDelayed(hideOverlay, 6000);
     }
@@ -87,8 +91,8 @@ public class PlayerActivity extends Activity {
     private void start() {
         releasePlayer();
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this);
-        // If the hardware decoder cannot handle the stream, fall back to another decoder
-        // instead of failing on the spot.
+        // If the hardware decoder cannot handle the stream, fall back to another
+        // decoder instead of failing on the spot.
         renderers.setEnableDecoderFallback(true);
         renderers.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF);
 
@@ -126,15 +130,75 @@ public class PlayerActivity extends Activity {
     private void nextAttempt(PlaybackException error) {
         attempt++;
         if (attempt < urls.size()) {
-            chStatus.setText("Trying another stream address\u2026");
+            chStatus.setText("Trying the other stream address\u2026");
             overlay.setVisibility(View.VISIBLE);
             start();
             return;
         }
+        fail(reason(error));
+    }
+
+    /** The real reason, in words a person can act on. */
+    private String reason(PlaybackException e) {
+        if (e == null) return "The player stopped for an unknown reason.";
+        Throwable cause = e.getCause();
+        String causeClass = cause == null ? "" : cause.getClass().getName().toLowerCase(Locale.US);
+        String causeMsg = cause == null || cause.getMessage() == null ? "" : cause.getMessage().toLowerCase(Locale.US);
+
+        if (causeClass.contains("ssl") || causeClass.contains("certificat") || causeMsg.contains("trust anchor")
+                || causeMsg.contains("certificate")) {
+            return "The television does not trust this server's certificate. Android 5 has an old list of trusted certificates, "
+                    + "and the provider's certificate is newer than that list. Ask the provider whether they have an https "
+                    + "address that works on older televisions, or an http address they support.";
+        }
+        if (cause instanceof HttpDataSource.InvalidResponseCodeException) {
+            int code = ((HttpDataSource.InvalidResponseCodeException) cause).responseCode;
+            if (code == 403 || code == 401) {
+                return "The provider refused this stream (HTTP " + code + "). That usually means the account is not allowed "
+                        + "this channel, or it is already being watched on another device.";
+            }
+            if (code == 404) return "The provider says this channel address does not exist (HTTP 404).";
+            return "The provider answered this channel with an error (HTTP " + code + ").";
+        }
+        switch (e.errorCode) {
+            case PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED:
+                return "Could not connect to the server.";
+            case PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT:
+                return "The server did not answer in time.";
+            case PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND:
+                return "The provider says this channel address does not exist.";
+            case PlaybackException.ERROR_CODE_DECODER_INIT_FAILED:
+            case PlaybackException.ERROR_CODE_DECODING_FAILED:
+            case PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED:
+            case PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED:
+                return "This channel's video format is not supported by this television.";
+            default:
+                return "The player stopped: " + e.getErrorCodeName() + ".";
+        }
+    }
+
+    private void fail(String reason) {
         overlay.setVisibility(View.VISIBLE);
-        backHint.setVisibility(View.VISIBLE);
-        String detail = error == null ? "" : error.getErrorCodeName();
-        chStatus.setText(getString(R.string.play_error) + (detail.isEmpty() ? "" : " (" + detail + ")"));
+        backHint.setVisibility(View.GONE);
+        chStatus.setText(reason);
+        if (isFinishing()) return;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.play_error)
+                .setMessage(reason)
+                .setPositiveButton(R.string.change_address, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        Intent i = new Intent(PlayerActivity.this, LoginActivity.class);
+                        i.putExtra("edit", true);
+                        startActivity(i);
+                        finish();
+                    }
+                })
+                .setNegativeButton(R.string.close, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        finish();
+                    }
+                })
+                .show();
     }
 
     private void releasePlayer() {

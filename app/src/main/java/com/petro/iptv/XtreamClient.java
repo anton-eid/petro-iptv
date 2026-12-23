@@ -56,16 +56,6 @@ final class XtreamClient {
         return base + "/player_api.php?username=" + Http.enc(user) + "&password=" + Http.enc(pass);
     }
 
-    /** Bases to try: the address as given, plus the plain-http twin when https is used. */
-    private static List<String> bases(String base) {
-        List<String> out = new ArrayList<String>(2);
-        out.add(base);
-        if (base.toLowerCase().startsWith("https://")) {
-            out.add("http://" + base.substring(8));
-        }
-        return out;
-    }
-
     /** Checks the details against the provider. Returns the working base URL. */
     static void login(final String rawBase, final String user, final String pass, final Cb<String> cb) {
         final String base = Http.normalizeBase(rawBase);
@@ -73,31 +63,25 @@ final class XtreamClient {
             public void run() {
                 String okBase = null;
                 String err = null;
-                for (String b : bases(base)) {
-                    try {
-                        String body = Http.get(api(b, user, pass));
-                        JSONObject o = new JSONObject(body);
-                        JSONObject ui = o.optJSONObject("user_info");
-                        if (ui == null) {
-                            err = "That address answered, but not like an IPTV server. Check the URL.";
-                            continue;
-                        }
+                try {
+                    String body = Http.get(api(base, user, pass));
+                    JSONObject o = new JSONObject(body);
+                    JSONObject ui = o.optJSONObject("user_info");
+                    if (ui == null) {
+                        err = "That address answered, but not like an IPTV server. Check the URL.";
+                    } else {
                         int auth = ui.optInt("auth", 0);
                         String status = ui.optString("status", "");
                         if (auth == 1 || "active".equalsIgnoreCase(status)) {
-                            okBase = b;
-                            break;
+                            okBase = base;
+                        } else {
+                            err = status.isEmpty()
+                                    ? "Login failed. Check the username and password."
+                                    : "This account is not active (" + status + ").";
                         }
-                        final String bad = status.isEmpty()
-                                ? "Login failed. Check the username and password."
-                                : "This account is not active (" + status + ").";
-                        MAIN.post(new Runnable() {
-                            public void run() { cb.fail(bad); }
-                        });
-                        return;
-                    } catch (Exception e) {
-                        err = Http.describe(e);
                     }
+                } catch (Exception e) {
+                    err = Http.describe(e);
                 }
                 final String okFinal = okBase;
                 final String errFinal = err;

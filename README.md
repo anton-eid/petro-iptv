@@ -15,8 +15,11 @@ and then opens straight onto the live channel list.
 - Remote control: arrows to move, OK to watch, hold OK to add or remove a
   favourite, MENU for the account (and sign out).
 - Playback with Media3/ExoPlayer: tries the HLS address, then the raw TS one,
-  then the same pair over plain http, because older televisions often fail the
-  https handshake against providers using modern certificates.
+  both over exactly the scheme in the saved address. The connection is never
+  downgraded: a stream address carries the account's username and password, so
+  retrying it over plain http would put them in clear text. If the television
+  does not trust the provider's certificate, the app says so in plain words and
+  offers to change the address instead.
 - Small buffers and a decoder fallback, built for a low-memory television.
 
 ## Requirements

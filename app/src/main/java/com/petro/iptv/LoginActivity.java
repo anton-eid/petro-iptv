@@ -11,7 +11,11 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 
-/** The only screen where the three details are typed. They stay on the device. */
+/**
+ * The only screen where the three details are typed. They stay on the device.
+ * Also the screen the player returns to when a stream fails and the address
+ * needs to be entered differently.
+ */
 public class LoginActivity extends Activity {
 
     private Prefs prefs;
@@ -23,7 +27,8 @@ public class LoginActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = new Prefs(this);
-        if (prefs.hasLogin()) {
+        boolean edit = getIntent().getBooleanExtra("edit", false);
+        if (!edit && prefs.hasLogin()) {
             openChannels();
             return;
         }
@@ -34,6 +39,12 @@ public class LoginActivity extends Activity {
         passField = (EditText) findViewById(R.id.password);
         signIn = (Button) findViewById(R.id.signIn);
         status = (TextView) findViewById(R.id.status);
+
+        if (edit) {
+            serverField.setText(prefs.server());
+            userField.setText(prefs.user());
+            status.setText(R.string.edit_hint);
+        }
 
         signIn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -49,7 +60,8 @@ public class LoginActivity extends Activity {
                 return false;
             }
         });
-        serverField.requestFocus();
+        if (edit) serverField.requestFocus();
+        else serverField.requestFocus();
     }
 
     private void openChannels() {

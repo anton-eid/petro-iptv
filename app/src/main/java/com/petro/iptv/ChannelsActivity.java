@@ -28,7 +28,7 @@ public class ChannelsActivity extends Activity {
 
     private Prefs prefs;
     private ListView catList, chList;
-    private TextView catTitle, catCount, loadingText;
+    private TextView catTitle, catCount, loadingText, warnLine;
     private View loadingBox;
 
     private final List<XtreamClient.Category> cats = new ArrayList<XtreamClient.Category>();
@@ -54,6 +54,11 @@ public class ChannelsActivity extends Activity {
         catTitle = (TextView) findViewById(R.id.catTitle);
         catCount = (TextView) findViewById(R.id.catCount);
         loadingBox = findViewById(R.id.loadingBox);
+        warnLine = (TextView) findViewById(R.id.warnLine);
+        if (prefs.server().toLowerCase().startsWith("http://")) {
+            warnLine.setText(R.string.http_warn);
+            warnLine.setVisibility(View.VISIBLE);
+        }
         loadingText = (TextView) findViewById(R.id.loadingText);
 
         catAdapter = new CategoryAdapter();

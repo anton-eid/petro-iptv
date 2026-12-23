@@ -29,7 +29,7 @@ final class Http {
         if (s.isEmpty()) return "";
         String lower = s.toLowerCase(Locale.US);
         if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
-            s = "http://" + s;
+            s = "https://" + s;
         }
         int cut = s.toLowerCase(Locale.US).indexOf("/player_api.php");
         if (cut > 0) s = s.substring(0, cut);

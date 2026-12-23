@@ -16,6 +16,10 @@
     <string name="empty_favs">No favourites yet. Hold OK on a channel to add it.</string>
     <string name="error_network">Could not reach the server. Check the URL and your internet.</string>
     <string name="error_fields">Fill in all three fields.</string>
+    <string name="edit_hint">Type the address exactly as your provider gave it, including http:// or https:// if it has one.</string>
+    <string name="http_warn">This address is not encrypted (http), so your details travel in clear text. If your provider supports https, press MENU and change it.</string>
+    <string name="change_address">Change server address</string>
+    <string name="close">Close</string>
     <string name="account">Account</string>
     <string name="sign_out">Sign out</string>
     <string name="cancel">Cancel</string>
