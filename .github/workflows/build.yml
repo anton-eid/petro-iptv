@@ -1,7 +1,7 @@
 name: Build APK
 on: workflow_dispatch
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,7 +14,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      # Compile check only. Published APKs are signed with the Petronius key, which
+      # never leaves the owner's machine, so releases are not created here.
       - run: gradle assembleDebug
-      - run: gh release create "build-${{ github.run_number }}" app/build/outputs/apk/debug/app-debug.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Build ${{ github.run_number }}" --notes "APK"
-        env:
-          GH_TOKEN: ${{ github.token }}

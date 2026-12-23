@@ -8,8 +8,25 @@ android {
         applicationId "com.petro.iptv"
         minSdk 21
         targetSdk 28
-        versionCode 12
-        versionName "3.4"
+        versionCode 13
+        versionName "3.5"
+    }
+
+    // The Petronius signing key lives outside this repository. It is supplied to the
+    // build through environment variables, never committed, never printed.
+    def ksPath = System.getenv("PETRONIUS_KEYSTORE")
+    def ksPass = System.getenv("PETRONIUS_KEYSTORE_PASSWORD")
+    def ksAlias = System.getenv("PETRONIUS_KEY_ALIAS") ?: "petronius"
+
+    signingConfigs {
+        release {
+            if (ksPath != null && ksPass != null) {
+                storeFile file(ksPath)
+                storePassword ksPass
+                keyAlias ksAlias
+                keyPassword ksPass
+            }
+        }
     }
 
     buildTypes {
@@ -18,7 +35,9 @@ android {
         }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            if (ksPath != null && ksPass != null) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 
