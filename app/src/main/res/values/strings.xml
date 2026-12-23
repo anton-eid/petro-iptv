@@ -67,4 +67,13 @@
     <string name="version">Version</string>
     <string name="hint_grid">Arrows move \u00b7 OK watches \u00b7 MENU opens search and the account</string>
     <string name="search_section">Search in this section</string>
+    <string name="downloads">Downloads</string>
+    <string name="downloads_title">Saved on this device</string>
+    <string name="downloads_hint">OK plays, stops or retries \u00b7 hold OK deletes</string>
+    <string name="free_space">Free space</string>
+    <string name="delete_download">Remove this download from the device?</string>
+    <string name="download">Download</string>
+    <string name="play">Play</string>
+    <string name="delete">Delete</string>
+    <string name="download_queued">Downloading starts in a moment. You can close the app.</string>
 </resources>

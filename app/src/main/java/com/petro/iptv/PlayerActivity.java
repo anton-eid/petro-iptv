@@ -78,6 +78,10 @@ public class PlayerActivity extends Activity {
             chStatus.setText(R.string.play_error);
             return;
         }
+        String local = getIntent().getStringExtra("file");
+        if (local != null && !local.isEmpty()) {
+            urls.add(local);
+        } else {
         String base = prefs.server();
         String u = Http.enc(prefs.user());
         String p = Http.enc(prefs.pass());
@@ -92,6 +96,7 @@ public class PlayerActivity extends Activity {
         } else {
             urls.add(base + "/live/" + u + "/" + p + "/" + id + ".m3u8");
             urls.add(base + "/live/" + u + "/" + p + "/" + id + ".ts");
+        }
         }
 
         start();
@@ -132,7 +137,9 @@ public class PlayerActivity extends Activity {
             }
         });
         playerView.setPlayer(player);
-        player.setMediaItem(MediaItem.fromUri(Uri.parse(urls.get(attempt))));
+        String src = urls.get(attempt);
+        Uri uri = src.startsWith("/") ? Uri.fromFile(new java.io.File(src)) : Uri.parse(src);
+        player.setMediaItem(MediaItem.fromUri(uri));
         player.prepare();
         player.setPlayWhenReady(true);
     }

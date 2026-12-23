@@ -21,6 +21,7 @@
         <activity
             android:name=".LoginActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
+            android:screenOrientation="landscape"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
@@ -37,27 +38,42 @@
         <activity
             android:name=".DashboardActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
+            android:screenOrientation="landscape"
             android:exported="false" />
 
         <activity
             android:name=".ChannelsActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
+            android:screenOrientation="landscape"
             android:exported="false" />
 
         <activity
             android:name=".PlayerActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
+            android:screenOrientation="landscape"
             android:exported="false"
             android:theme="@style/PlayerTheme" />
 
         <activity
             android:name=".SeriesActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
+            android:screenOrientation="landscape"
+            android:exported="false" />
+
+        <activity
+            android:name=".DownloadsActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
+            android:screenOrientation="landscape"
+            android:exported="false" />
+
+        <service
+            android:name=".DownloadService"
             android:exported="false" />
 
         <activity
             android:name=".CategoryActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
+            android:screenOrientation="landscape"
             android:exported="false" />
     </application>
 </manifest>

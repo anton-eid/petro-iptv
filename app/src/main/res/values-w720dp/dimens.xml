@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- televisions and tablets -->
+    <!-- a television or a wide tablet -->
     <dimen name="rail_width">320dp</dimen>
     <dimen name="form_width">560dp</dimen>
     <dimen name="tile_size">150dp</dimen>
