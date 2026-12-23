@@ -42,11 +42,13 @@ final class XtreamClient {
         final int id;
         final String name;
         final int num;
+        final String icon;
 
-        Channel(int id, String name, int num) {
+        Channel(int id, String name, int num, String icon) {
             this.id = id;
             this.name = name;
             this.num = num;
+            this.icon = icon == null ? "" : icon;
         }
     }
 
@@ -204,7 +206,7 @@ final class XtreamClient {
                     int id = o.optInt("stream_id", 0);
                     String name = o.optString("name", "");
                     if (id <= 0 || name.isEmpty()) continue;
-                    out.add(new Channel(id, name, o.optInt("num", 0)));
+                    out.add(new Channel(id, name, o.optInt("num", 0), o.optString("stream_icon", "")));
                 }
                 return out;
             }

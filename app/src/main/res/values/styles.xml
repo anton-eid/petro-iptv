@@ -42,6 +42,5 @@
         <item name="android:background">@drawable/tab_bg</item>
         <item name="android:focusable">true</item>
         <item name="android:clickable">true</item>
-        <item name="android:nextFocusDown">@id/categoryList</item>
     </style>
 </resources>

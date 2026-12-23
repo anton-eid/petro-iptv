@@ -47,4 +47,7 @@
     <string name="label_channel">Channel</string>
     <string name="label_movie">Movie</string>
     <string name="label_series">Series</string>
+    <string name="search_this">Search</string>
+    <string name="hint_browse">Arrows to move  \u00b7  OK to watch  \u00b7  MENU: account</string>
+    <string name="featured">Featured</string>
 </resources>

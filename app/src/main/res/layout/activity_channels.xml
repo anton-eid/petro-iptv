@@ -11,7 +11,7 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="54dp"
+            android:layout_height="50dp"
             android:background="@color/panel"
             android:gravity="center_vertical"
             android:orientation="horizontal"
@@ -33,79 +33,67 @@
                 style="@style/Tab"
                 android:text="@string/tab_series" />
 
-
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1" />
 
             <TextView
+                android:id="@+id/tabSearch"
+                style="@style/Tab"
+                android:layout_marginRight="10dp"
+                android:text="@string/search_row" />
+
+            <TextView
                 android:id="@+id/warnLine"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:maxWidth="520dp"
                 android:singleLine="true"
-                android:ellipsize="end"
                 android:textColor="#FFE0B25C"
                 android:textSize="12sp"
                 android:visibility="gone" />
         </LinearLayout>
 
-        <LinearLayout
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal">
+            android:layout_weight="1">
 
-            <LinearLayout
-                android:id="@+id/railBox"
-                android:layout_width="320dp"
+            <ScrollView
+                android:id="@+id/contentScroll"
+                android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="@color/panel"
-                android:orientation="vertical"
-                android:padding="12dp">
-
-                <TextView
-                    android:id="@+id/railLabel"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:letterSpacing="0.12"
-                    android:paddingLeft="8dp"
-                    android:paddingTop="6dp"
-                    android:paddingBottom="6dp"
-                    android:text="@string/categories"
-                    android:textColor="@color/text_dim"
-                    android:textSize="11sp" />
-
-                <ListView
-                    android:id="@+id/categoryList"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:divider="@null"
-                    android:dividerHeight="0dp"
-                    android:listSelector="@drawable/row_sel"
-                    android:nextFocusUp="@+id/tabLive"
-                    android:nextFocusRight="@+id/channelList"
-                    android:scrollbars="none" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:orientation="vertical"
-                android:paddingLeft="18dp"
-                android:paddingTop="14dp"
-                android:paddingRight="18dp"
-                android:paddingBottom="8dp">
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:fillViewport="true"
+                android:scrollbars="none">
 
                 <LinearLayout
-                    android:id="@+id/searchBox"
+                    android:id="@+id/rowsBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:orientation="vertical"
+                    android:paddingBottom="10dp" />
+            </ScrollView>
+
+            <LinearLayout
+                android:id="@+id/searchLayer"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@color/bg"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:visibility="gone">
+                    android:paddingLeft="14dp"
+                    android:paddingTop="12dp"
+                    android:paddingRight="14dp">
 
                     <EditText
                         android:id="@+id/searchField"
@@ -116,7 +104,6 @@
                         android:imeOptions="actionSearch"
                         android:inputType="text"
                         android:nextFocusDown="@id/channelList"
-                        android:nextFocusUp="@id/categoryList"
                         android:paddingLeft="16dp"
                         android:paddingRight="16dp"
                         android:singleLine="true"
@@ -134,45 +121,27 @@
                         android:textSize="13sp" />
                 </LinearLayout>
 
-                <TextView
-                    android:id="@+id/catTitle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:singleLine="true"
-                    android:textColor="@color/text"
-                    android:textSize="21sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/catCount"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textColor="@color/text_dim"
-                    android:textSize="13sp" />
-
                 <ListView
                     android:id="@+id/channelList"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_marginTop="8dp"
                     android:layout_weight="1"
                     android:divider="@null"
                     android:dividerHeight="0dp"
                     android:listSelector="@drawable/row_sel"
-                    android:nextFocusLeft="@+id/categoryList"
                     android:scrollbars="none" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:paddingLeft="14dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="6dp"
                     android:text="@string/hint_keys"
                     android:textColor="@color/text_dim"
                     android:textSize="12sp" />
             </LinearLayout>
-        </LinearLayout>
+        </FrameLayout>
     </LinearLayout>
 
     <LinearLayout

@@ -72,7 +72,7 @@ final class Prefs {
             if (t <= 0) continue;
             try {
                 int id = Integer.parseInt(s.substring(0, t));
-                out.add(new XtreamClient.Channel(id, s.substring(t + 1), 0));
+                out.add(new XtreamClient.Channel(id, s.substring(t + 1), 0, ""));
             } catch (NumberFormatException ignored) {
             }
         }

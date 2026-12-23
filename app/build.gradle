@@ -8,8 +8,8 @@ android {
         applicationId "com.petro.iptv"
         minSdk 21
         targetSdk 28
-        versionCode 5
-        versionName "1.4"
+        versionCode 6
+        versionName "2.0"
     }
 
     buildTypes {
