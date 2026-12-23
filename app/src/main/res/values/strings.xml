@@ -99,4 +99,6 @@
     <string name="field_audio">Audio</string>
     <string name="field_subs">Subtitles</string>
     <string name="languages_in_player">Choose in the player while it plays</string>
+    <string name="continue_watching">Continue Watching</string>
+    <string name="titles">titles</string>
 </resources>

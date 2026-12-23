@@ -25,6 +25,7 @@ import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -51,6 +52,7 @@ public class ChannelsActivity extends Activity {
 
     private TextView sectionLabel, catTitle, catCount, searchStatus, loadingText;
     private ListView catList, resultList;
+    private int continueCount;
     private GridView grid;
     private EditText searchField;
     private View searchLayer, loadingBox;
@@ -108,6 +110,7 @@ public class ChannelsActivity extends Activity {
         searchField = (EditText) findViewById(R.id.searchField);
         searchStatus = (TextView) findViewById(R.id.searchStatus);
         resultList = (ListView) findViewById(R.id.channelList);
+
         loadingBox = findViewById(R.id.loadingBox);
         loadingText = (TextView) findViewById(R.id.loadingText);
 
@@ -133,7 +136,11 @@ public class ChannelsActivity extends Activity {
         });
         grid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                if (position < shown.size()) open(shown.get(position));
+                if (position < shown.size()) {
+                    Object o = shown.get(position);
+                    if (o instanceof ContinueStore.Item) resume((ContinueStore.Item) o);
+                    else open(o);
+                }
             }
         });
         grid.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -166,6 +173,50 @@ public class ChannelsActivity extends Activity {
         });
 
         setSection(getIntent().getIntExtra("section", SEC_LIVE));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshContinue();
+    }
+
+    /** The first rail entry, there only when this section has something half watched. */
+    private void refreshContinue() {
+        String kind = section == SEC_LIVE ? "" : (section == SEC_MOVIES ? "movie" : "episode");
+        continueCount = kind.isEmpty() ? 0
+                : ContinueStore.get(this).forSection(kind).size();
+        catAdapter.notifyDataSetChanged();
+        if (continueCount > 0 && catList.getSelectedItemPosition() == 0) {
+            showContinue();
+        }
+    }
+
+    private void showContinue() {
+        String kind = section == SEC_MOVIES ? "movie" : "episode";
+        java.util.List<ContinueStore.Item> list = ContinueStore.get(this).forSection(kind);
+        catTitle.setText(R.string.continue_watching);
+        catCount.setText(list.size() + " " + getString(R.string.titles));
+        shown.clear();
+        shown.addAll(list);
+        tileAdapter.notifyDataSetChanged();
+        grid.setSelection(0);
+    }
+
+    private void resume(ContinueStore.Item it) {
+        Intent i = new Intent(this, PlayerActivity.class);
+        if ("local".equals(it.kind)) {
+            i.putExtra("file", it.file);
+            i.putExtra("kind", "local");
+        } else {
+            i.putExtra("id", it.id);
+            i.putExtra("kind", it.kind);
+            i.putExtra("ext", it.ext);
+        }
+        i.putExtra("name", it.name);
+        i.putExtra("poster", it.poster);
+        i.putExtra("startMs", it.pos);
+        startActivity(i);
     }
 
     private void setSection(int s) {
@@ -208,6 +259,7 @@ public class ChannelsActivity extends Activity {
                     catTitle.setText(R.string.nothing_here);
                     return;
                 }
+                refreshContinue();
                 catList.setSelection(0);
                 catList.requestFocus();
                 showCategory(0);
@@ -226,8 +278,13 @@ public class ChannelsActivity extends Activity {
 
     /** One category: cached if it was seen in the last few moves, fetched otherwise. */
     private void showCategory(int position) {
-        if (position < 0 || position >= cats.size()) return;
-        final XtreamClient.Category cat = cats.get(position);
+        if (continueCount > 0 && position == 0) {
+            showContinue();
+            return;
+        }
+        int index = position - (continueCount > 0 ? 1 : 0);
+        if (index < 0 || index >= cats.size()) return;
+        final XtreamClient.Category cat = cats.get(index);
         catTitle.setText(cat.name);
         List<Object> hit = cache.get(cat.id);
         if (hit != null) {
@@ -250,8 +307,9 @@ public class ChannelsActivity extends Activity {
 
     /** The request itself, 200ms after the focus stopped moving. */
     private void loadCategoryNow(final int position) {
-        if (position < 0 || position >= cats.size()) return;
-        final XtreamClient.Category cat = cats.get(position);
+        int index = position - (continueCount > 0 ? 1 : 0);
+        if (index < 0 || index >= cats.size()) return;
+        final XtreamClient.Category cat = cats.get(index);
         List<Object> hit = cache.get(cat.id);
         if (hit != null) {
             catLoading = false;
@@ -360,6 +418,7 @@ public class ChannelsActivity extends Activity {
             i.putExtra("name", ((XtreamClient.VodItem) o).name);
             i.putExtra("kind", "movie");
             i.putExtra("ext", ((XtreamClient.VodItem) o).ext);
+            i.putExtra("poster", ((XtreamClient.VodItem) o).poster);
         } else if (o instanceof XtreamClient.SeriesItem) {
             i = new Intent(this, SeriesActivity.class);
             i.putExtra("id", ((XtreamClient.SeriesItem) o).id);
@@ -574,9 +633,12 @@ public class ChannelsActivity extends Activity {
     }
 
     private final class CatAdapter extends BaseAdapter {
-        public int getCount() { return cats.size(); }
+        public int getCount() { return cats.size() + (continueCount > 0 ? 1 : 0); }
 
-        public Object getItem(int position) { return cats.get(position); }
+        public Object getItem(int position) {
+            int index = position - (continueCount > 0 ? 1 : 0);
+            return index >= 0 && index < cats.size() ? cats.get(index) : null;
+        }
 
         public long getItemId(int position) { return position; }
 
@@ -606,11 +668,30 @@ public class ChannelsActivity extends Activity {
                 box.addView(count);
                 box.setTag(new TextView[]{name, count});
             }
-            XtreamClient.Category c = cats.get(position);
+            if (continueCount > 0 && position == 0) {
+                name.setText(R.string.continue_watching);
+                count.setText(continueCount + " " + getString(R.string.titles));
+                return box;
+            }
+            int index = position - (continueCount > 0 ? 1 : 0);
+            if (index < 0 || index >= cats.size()) return box;
+            XtreamClient.Category c = cats.get(index);
             name.setText(c.name);
             Integer n = counts.get(c.id);
             count.setText(n == null ? "" : n + "");
             return box;
+        }
+    }
+
+    private static final class TileHolder {
+        final ImageView poster;
+        final TextView label;
+        final ProgressBar bar;
+
+        TileHolder(ImageView poster, TextView label, ProgressBar bar) {
+            this.poster = poster;
+            this.label = label;
+            this.bar = bar;
         }
     }
 
@@ -625,11 +706,13 @@ public class ChannelsActivity extends Activity {
             LinearLayout box;
             ImageView poster;
             TextView label;
-            if (convertView instanceof LinearLayout && convertView.getTag() instanceof Tiles.Holder) {
+            ProgressBar progressBar = null;
+            if (convertView instanceof LinearLayout && convertView.getTag() instanceof TileHolder) {
                 box = (LinearLayout) convertView;
-                Tiles.Holder holder = (Tiles.Holder) box.getTag();
+                TileHolder holder = (TileHolder) box.getTag();
                 poster = holder.poster;
                 label = holder.label;
+                progressBar = holder.bar;
             } else {
                 box = new LinearLayout(ChannelsActivity.this);
                 box.setOrientation(LinearLayout.VERTICAL);
@@ -646,6 +729,14 @@ public class ChannelsActivity extends Activity {
                         FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
                 poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 posterBox.addView(poster);
+                ProgressBar pb = new ProgressBar(ChannelsActivity.this, null,
+                        android.R.attr.progressBarStyleHorizontal);
+                FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT, Tiles.dp(ChannelsActivity.this, 3), Gravity.BOTTOM);
+                pb.setLayoutParams(plp);
+                pb.setMax(1000);
+                pb.setVisibility(View.GONE);
+                posterBox.addView(pb);
                 box.addView(posterBox);
 
                 label = new TextView(ChannelsActivity.this);
@@ -663,7 +754,8 @@ public class ChannelsActivity extends Activity {
                 label.setBackgroundColor(0xC0000000);
                 posterBox.addView(label);
 
-                box.setTag(new Tiles.Holder(poster, label));
+                progressBar = pb;
+                box.setTag(new TileHolder(poster, label, pb));
                 box.setLayoutParams(new AbsListView.LayoutParams(
                         tileW() + Tiles.dp(ChannelsActivity.this, 6),
                         tileH() + Tiles.dp(ChannelsActivity.this, 8)));
@@ -671,6 +763,18 @@ public class ChannelsActivity extends Activity {
             Object o = shown.get(position);
             String name = "";
             String image = "";
+            if (o instanceof ContinueStore.Item) {
+                ContinueStore.Item ci = (ContinueStore.Item) o;
+                label.setText(ci.name);
+                poster.setImageDrawable(null);
+                posters.load(ci.poster, poster);
+                if (progressBar != null) {
+                    progressBar.setVisibility(View.VISIBLE);
+                    progressBar.setProgress(ci.dur > 0 ? (int) (ci.pos * 1000 / ci.dur) : 0);
+                }
+                return box;
+            }
+            if (progressBar != null) progressBar.setVisibility(View.GONE);
             if (o instanceof XtreamClient.Channel) {
                 name = ((XtreamClient.Channel) o).name;
                 image = ((XtreamClient.Channel) o).icon;

@@ -45,7 +45,11 @@ public class DashboardActivity extends Activity {
         }
         setContentView(R.layout.activity_dashboard);
         tileRow = (LinearLayout) findViewById(R.id.tileRow);
-        tilePx = getResources().getDimensionPixelSize(R.dimen.tile_size);
+        // Six tiles, evenly spread: shrink them rather than let the row run off.
+        int want = getResources().getDimensionPixelSize(R.dimen.tile_size);
+        int avail = getResources().getDisplayMetrics().widthPixels - Tiles.dp(this, 40);
+        int fit = (avail - Tiles.dp(this, 12 * 2 * 6)) / 6;
+        tilePx = fit > 0 && fit < want ? fit : want;
         dashInfo = (TextView) findViewById(R.id.dashInfo);
         loadingBox = findViewById(R.id.loadingBox);
         dashInfo.setText(getString(R.string.profile) + ": " + prefs.user() + "  \u00b7  " + prefs.server());
@@ -77,6 +81,7 @@ public class DashboardActivity extends Activity {
         addTile(R.string.tab_series, R.drawable.ic_series, SEC_SERIES, true);
         addTile(R.string.tab_movies, R.drawable.ic_movies, SEC_MOVIES, true);
         addTile(R.string.settings, R.drawable.ic_settings, -1, false);
+        addTile(R.string.downloads, R.drawable.ic_download, -3, false);
         addTile(R.string.switch_profile, R.drawable.ic_profile, -2, false);
     }
 
@@ -114,6 +119,8 @@ public class DashboardActivity extends Activity {
                     startActivity(i);
                 } else if (section == -1) {
                     showSettings();
+                } else if (section == -3) {
+                    startActivity(new Intent(DashboardActivity.this, DownloadsActivity.class));
                 } else {
                     showProfiles();
                 }

@@ -186,6 +186,7 @@ public class FilmDetailActivity extends Activity {
         i.putExtra("name", name);
         i.putExtra("kind", kind);
         i.putExtra("ext", ext);
+        i.putExtra("poster", poster);
         startActivity(i);
     }
 

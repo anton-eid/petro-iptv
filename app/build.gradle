@@ -8,8 +8,8 @@ android {
         applicationId "com.petro.iptv"
         minSdk 21
         targetSdk 28
-        versionCode 20
-        versionName "4.2"
+        versionCode 22
+        versionName "4.4"
     }
 
     // The Petronius signing key lives outside this repository. It is supplied to the

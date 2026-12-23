@@ -59,6 +59,8 @@ public class PlayerActivity extends Activity {
     private long stalledSince;
     private int reconnects;
     private boolean choiceApplied;
+    private long startMs = -1;
+    private long lastSavedPos;
 
     private final Runnable stallWatch = new Runnable() {
         public void run() {
@@ -144,8 +146,10 @@ public class PlayerActivity extends Activity {
         }
         }
 
+        startMs = getIntent().getLongExtra("startMs", -1);
         start();
         ui.postDelayed(hideOverlay, 6000);
+        ui.postDelayed(savePos, 5000);
     }
 
     private void start() {
@@ -216,12 +220,44 @@ public class PlayerActivity extends Activity {
         player.setMediaItem(item);
         player.prepare();
         player.setPlayWhenReady(true);
+        if (startMs > 0) {
+            player.seekTo(startMs);
+            chStatus.setText("");
+        }
         reconnects = 0;
         stalledSince = 0;
         ui.removeCallbacks(stallWatch);
         ui.postDelayed(stallWatch, 3000);
         ui.removeCallbacks(delayTick);
         ui.postDelayed(delayTick, 1200);
+    }
+
+    /** Where he got to, kept every few seconds and when he leaves. */
+    private final Runnable savePos = new Runnable() {
+        public void run() {
+            savePosition();
+            ui.postDelayed(this, 5000);
+        }
+    };
+
+    private void savePosition() {
+        if (player == null) return;
+        long pos = player.getCurrentPosition();
+        long dur = player.getDuration();
+        if (pos <= 0 || pos == lastSavedPos) return;
+        lastSavedPos = pos;
+        String kind = getIntent().getStringExtra("kind");
+        if (kind == null) kind = "live";
+        if ("live".equals(kind)) return;
+        String key = kind + "-" + ("local".equals(kind) ? safePath() : String.valueOf(getIntent().getIntExtra("id", 0)));
+        ContinueStore.get(this).record(key, kind, getIntent().getIntExtra("id", 0),
+                getIntent().getStringExtra("name"), getIntent().getStringExtra("poster"),
+                getIntent().getStringExtra("ext"), safePath(), pos, dur);
+    }
+
+    private String safePath() {
+        String f = getIntent().getStringExtra("file");
+        return f == null ? "" : f;
     }
 
     private String streamKey() {
@@ -489,6 +525,8 @@ public class PlayerActivity extends Activity {
     private void releasePlayer() {
         ui.removeCallbacks(stallWatch);
         ui.removeCallbacks(delayTick);
+        ui.removeCallbacks(savePos);
+        savePosition();
         if (player != null) {
             player.release();
             player = null;
