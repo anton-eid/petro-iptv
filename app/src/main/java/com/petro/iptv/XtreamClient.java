@@ -144,20 +144,37 @@ final class XtreamClient {
         }, threadName).start();
     }
 
-    /** Checks the details against the provider. Returns the working base URL. */
-    static void login(final String rawBase, final String user, final String pass, final Cb<String> cb) {
-        final String base = Http.normalizeBase(rawBase);
+    /** Told which address is being tried, so the screen can say so. */
+    interface Step {
+        void on(String address);
+    }
+
+    /**
+     * Checks the details against the provider and returns the working base URL.
+     * A bare host is tried over the usual Xtream ports and schemes, stopping at the
+     * first that answers the player API. Anything he typed with a scheme is used
+     * exactly as typed: it is never quietly moved to plain http.
+     */
+    static void login(final String rawBase, final String user, final String pass,
+                      final Cb<String> cb, final Step step) {
         new Thread(new Runnable() {
             public void run() {
+                java.util.List<String> tries = Http.candidates(rawBase);
                 String okBase = null;
                 String err = null;
-                try {
-                    String body = Http.get(api(base, user, pass));
-                    JSONObject o = new JSONObject(body);
-                    JSONObject ui = o.optJSONObject("user_info");
-                    if (ui == null) {
-                        err = "That address answered, but not like an IPTV server. Check the URL.";
-                    } else {
+                boolean answered = false;
+                Exception last = null;
+                for (String base : tries) {
+                    if (step != null) step.on(base);
+                    try {
+                        String body = Http.get(api(base, user, pass), 5000, 8000);
+                        JSONObject o = new JSONObject(body);
+                        JSONObject ui = o.optJSONObject("user_info");
+                        if (ui == null) {
+                            last = new org.json.JSONException("no user_info");
+                            continue;
+                        }
+                        answered = true;
                         int auth = ui.optInt("auth", 0);
                         String status = ui.optString("status", "");
                         if (auth == 1 || "active".equalsIgnoreCase(status)) {
@@ -167,9 +184,26 @@ final class XtreamClient {
                                     ? "Login failed. Check the username and password."
                                     : "This account is not active (" + status + ").";
                         }
+                        break;
+                    } catch (Exception e) {
+                        last = e;
                     }
-                } catch (Exception e) {
-                    err = Http.describe(e);
+                }
+                if (okBase == null && err == null) {
+                    if (tries.size() <= 1) {
+                        err = tries.isEmpty() ? "Type the address your provider gave you."
+                                : Http.describe(last);
+                    } else if (answered) {
+                        err = "Something answered, but not like an IPTV server. Ask your provider for the exact address.";
+                    } else {
+                        StringBuilder b = new StringBuilder("Nothing answered. I tried ");
+                        for (int i = 0; i < tries.size(); i++) {
+                            if (i > 0) b.append(i == tries.size() - 1 ? " and " : ", ");
+                            b.append(tries.get(i));
+                        }
+                        b.append(". Ask your provider for the exact address and port.");
+                        err = b.toString();
+                    }
                 }
                 final String okFinal = okBase;
                 final String errFinal = err;

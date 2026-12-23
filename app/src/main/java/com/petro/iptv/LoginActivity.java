@@ -84,6 +84,8 @@ public class LoginActivity extends Activity {
         XtreamClient.login(server, user, pass, new XtreamClient.Cb<String>() {
             public void ok(String base) {
                 if (isFinishing()) return;
+                // The address that actually answered is what gets saved, and shown.
+                serverField.setText(base);
                 prefs.saveProfile(base, user, pass);
                 openChannels();
             }
@@ -92,6 +94,14 @@ public class LoginActivity extends Activity {
                 if (isFinishing()) return;
                 setBusy(false);
                 status.setText(message);
+            }
+        }, new XtreamClient.Step() {
+            public void on(final String address) {
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (!isFinishing()) status.setText(getString(R.string.trying, address));
+                    }
+                });
             }
         });
     }

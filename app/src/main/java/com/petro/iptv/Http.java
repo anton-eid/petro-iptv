@@ -39,6 +39,40 @@ final class Http {
         return s;
     }
 
+    /**
+     * The addresses worth trying for what he typed. A scheme he typed himself is used
+     * exactly as typed - never switched to plain http. A bare host has no scheme and
+     * often no port, so the usual Xtream shapes are tried in turn.
+     */
+    static java.util.List<String> candidates(String raw) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        String s = raw == null ? "" : raw.trim();
+        if (s.isEmpty()) return out;
+        int cut = s.toLowerCase(Locale.US).indexOf("/player_api.php");
+        if (cut > 0) s = s.substring(0, cut);
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        String lower = s.toLowerCase(Locale.US);
+        if (lower.startsWith("http://") || lower.startsWith("https://")) {
+            out.add(s);
+            return out;
+        }
+        String hostPart = s;
+        int slash = hostPart.indexOf('/');
+        if (slash > 0) hostPart = hostPart.substring(0, slash);
+        if (hostPart.lastIndexOf(':') > 0) {
+            out.add("http://" + s);
+            out.add("https://" + s);
+        } else {
+            out.add("http://" + s + ":8080");
+            out.add("http://" + s + ":25461");
+            out.add("http://" + s + ":2086");
+            out.add("https://" + s + ":8080");
+            out.add("https://" + s + ":25461");
+            out.add("https://" + s + ":2086");
+        }
+        return out;
+    }
+
     static String enc(String s) {
         try {
             return URLEncoder.encode(s == null ? "" : s, "UTF-8");
@@ -48,9 +82,13 @@ final class Http {
     }
 
     static String get(String url) throws Exception {
+        return get(url, 15000, 20000);
+    }
+
+    static String get(String url, int connectMs, int readMs) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(20000);
+        c.setConnectTimeout(connectMs);
+        c.setReadTimeout(readMs);
         c.setUseCaches(false);
         c.setInstanceFollowRedirects(true);
         c.setRequestProperty("User-Agent", UA);
