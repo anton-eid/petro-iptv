@@ -67,6 +67,30 @@ final class Http {
         }
     }
 
+
+    static byte[] getBytes(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(20000);
+        c.setUseCaches(true);
+        c.setInstanceFollowRedirects(true);
+        c.setRequestProperty("User-Agent", UA);
+        if (c instanceof HttpsURLConnection) enableTls12((HttpsURLConnection) c);
+        try {
+            int code = c.getResponseCode();
+            if (code >= 400) throw new Exception("HTTP " + code);
+            InputStream in = c.getInputStream();
+            ByteArrayOutputStream out = new ByteArrayOutputStream(32768);
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+            in.close();
+            return out.toByteArray();
+        } finally {
+            c.disconnect();
+        }
+    }
+
     private static void enableTls12(HttpsURLConnection c) {
         try {
             SSLContext ctx = SSLContext.getInstance("TLSv1.2");

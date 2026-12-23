@@ -1,0 +1,159 @@
+package com.petro.iptv;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.BaseAdapter;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * One series: seasons on the left, the episodes of the chosen season on the
+ * right. Same two panes, same remote keys as the channel screen.
+ */
+public class SeriesActivity extends Activity {
+
+    private Prefs prefs;
+    private ListView seasonList, episodeList;
+    private TextView seriesTitle, episodeCount;
+    private View loadingBox;
+
+    private final List<XtreamClient.Season> seasons = new ArrayList<XtreamClient.Season>();
+    private final List<XtreamClient.Episode> episodes = new ArrayList<XtreamClient.Episode>();
+    private SeasonAdapter seasonAdapter;
+    private EpisodeAdapter episodeAdapter;
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        prefs = new Prefs(this);
+        if (!prefs.hasLogin()) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
+        setContentView(R.layout.activity_series);
+
+        int seriesId = getIntent().getIntExtra("id", 0);
+        String name = getIntent().getStringExtra("name");
+        seriesTitle = (TextView) findViewById(R.id.seriesTitle);
+        episodeCount = (TextView) findViewById(R.id.episodeCount);
+        seasonList = (ListView) findViewById(R.id.seasonList);
+        episodeList = (ListView) findViewById(R.id.episodeList);
+        loadingBox = findViewById(R.id.loadingBox);
+        seriesTitle.setText(name == null ? "" : name);
+
+        seasonAdapter = new SeasonAdapter();
+        episodeAdapter = new EpisodeAdapter();
+        seasonList.setAdapter(seasonAdapter);
+        episodeList.setAdapter(episodeAdapter);
+
+        seasonList.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                showSeason(position);
+                episodeList.requestFocus();
+            }
+        });
+        episodeList.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                if (position < episodes.size()) play(episodes.get(position));
+            }
+        });
+
+        if (seriesId <= 0) {
+            episodeCount.setText(R.string.nothing_here);
+            return;
+        }
+        loadingBox.setVisibility(View.VISIBLE);
+        XtreamClient.seriesInfo(prefs.server(), prefs.user(), prefs.pass(), seriesId,
+                new XtreamClient.Cb<List<XtreamClient.Season>>() {
+                    public void ok(List<XtreamClient.Season> value) {
+                        if (isFinishing()) return;
+                        loadingBox.setVisibility(View.GONE);
+                        seasons.clear();
+                        seasons.addAll(value);
+                        seasonAdapter.notifyDataSetChanged();
+                        if (seasons.isEmpty()) {
+                            episodeCount.setText(R.string.no_episodes);
+                            return;
+                        }
+                        seasonList.setSelection(0);
+                        showSeason(0);
+                        seasonList.requestFocus();
+                    }
+
+                    public void fail(String message) {
+                        if (isFinishing()) return;
+                        loadingBox.setVisibility(View.GONE);
+                        new AlertDialog.Builder(SeriesActivity.this)
+                                .setTitle(R.string.tab_series)
+                                .setMessage(message)
+                                .setPositiveButton(R.string.close, new DialogInterface.OnClickListener() {
+                                    public void onClick(DialogInterface d, int which) { finish(); }
+                                })
+                                .show();
+                    }
+                });
+    }
+
+    private void showSeason(int index) {
+        if (index < 0 || index >= seasons.size()) return;
+        XtreamClient.Season s = seasons.get(index);
+        episodes.clear();
+        episodes.addAll(s.episodes);
+        episodeAdapter.notifyDataSetChanged();
+        episodeList.setSelection(0);
+        episodeCount.setText(s.name + "  \u00b7  " + episodes.size() + " " + getString(R.string.tab_series).toLowerCase());
+    }
+
+    private void play(XtreamClient.Episode e) {
+        Intent i = new Intent(this, PlayerActivity.class);
+        i.putExtra("id", e.id);
+        i.putExtra("name", e.title);
+        i.putExtra("kind", "episode");
+        i.putExtra("ext", e.ext);
+        startActivity(i);
+    }
+
+    private final class SeasonAdapter extends BaseAdapter {
+        public int getCount() { return seasons.size(); }
+
+        public Object getItem(int position) { return seasons.get(position); }
+
+        public long getItemId(int position) { return position; }
+
+        public View getView(int position, View convertView, ViewGroup parent) {
+            TextView v = (TextView) (convertView == null
+                    ? LayoutInflater.from(SeriesActivity.this).inflate(R.layout.item_category, parent, false)
+                    : convertView);
+            v.setText(seasons.get(position).name);
+            return v;
+        }
+    }
+
+    private final class EpisodeAdapter extends BaseAdapter {
+        public int getCount() { return episodes.size(); }
+
+        public Object getItem(int position) { return episodes.get(position); }
+
+        public long getItemId(int position) { return episodes.get(position).id; }
+
+        public View getView(int position, View convertView, ViewGroup parent) {
+            TextView v = (TextView) (convertView == null
+                    ? LayoutInflater.from(SeriesActivity.this).inflate(R.layout.item_category, parent, false)
+                    : convertView);
+            XtreamClient.Episode e = episodes.get(position);
+            v.setText(e.num + ".  " + e.title);
+            return v;
+        }
+    }
+}

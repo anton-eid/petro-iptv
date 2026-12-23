@@ -79,10 +79,18 @@ public class PlayerActivity extends Activity {
         String base = prefs.server();
         String u = Http.enc(prefs.user());
         String p = Http.enc(prefs.pass());
-        String path = "/live/" + u + "/" + p + "/" + id;
+        String kind = getIntent().getStringExtra("kind");
+        String ext = getIntent().getStringExtra("ext");
+        if (ext == null || ext.isEmpty()) ext = "mp4";
         // Same scheme as the saved address, never switched.
-        urls.add(base + path + ".m3u8");
-        urls.add(base + path + ".ts");
+        if ("movie".equals(kind)) {
+            urls.add(base + "/movie/" + u + "/" + p + "/" + id + "." + ext);
+        } else if ("episode".equals(kind)) {
+            urls.add(base + "/series/" + u + "/" + p + "/" + id + "." + ext);
+        } else {
+            urls.add(base + "/live/" + u + "/" + p + "/" + id + ".m3u8");
+            urls.add(base + "/live/" + u + "/" + p + "/" + id + ".ts");
+        }
 
         start();
         ui.postDelayed(hideOverlay, 6000);
