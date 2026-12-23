@@ -28,8 +28,10 @@ public class LoginActivity extends Activity {
         super.onCreate(saved);
         prefs = new Prefs(this);
         boolean edit = getIntent().getBooleanExtra("edit", false);
-        if (!edit && prefs.hasLogin()) {
-            openChannels();
+        boolean adding = getIntent().getBooleanExtra("addProfile", false);
+        if (!edit && !adding && prefs.hasLogin()) {
+            startActivity(new Intent(this, DashboardActivity.class));
+            finish();
             return;
         }
         setContentView(R.layout.activity_login);
@@ -65,7 +67,7 @@ public class LoginActivity extends Activity {
     }
 
     private void openChannels() {
-        startActivity(new Intent(this, ChannelsActivity.class));
+        startActivity(new Intent(this, DashboardActivity.class));
         finish();
     }
 
@@ -82,7 +84,7 @@ public class LoginActivity extends Activity {
         XtreamClient.login(server, user, pass, new XtreamClient.Cb<String>() {
             public void ok(String base) {
                 if (isFinishing()) return;
-                prefs.saveLogin(base, user, pass);
+                prefs.saveProfile(base, user, pass);
                 openChannels();
             }
 

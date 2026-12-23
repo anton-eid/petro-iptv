@@ -35,9 +35,14 @@
                 android:textSize="11sp" />
 
             <TextView
-                android:id="@+id/menuLive"
+                android:id="@+id/menuDashboard"
                 style="@style/Menu"
                 android:layout_marginTop="26dp"
+                android:text="@string/dashboard" />
+
+            <TextView
+                android:id="@+id/menuLive"
+                style="@style/Menu"
                 android:text="@string/tab_live" />
 
             <TextView

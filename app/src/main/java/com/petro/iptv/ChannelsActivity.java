@@ -110,6 +110,10 @@ public class ChannelsActivity extends Activity {
         posters = new PosterLoader(this);
 
         menuLive = (TextView) findViewById(R.id.menuLive);
+        TextView menuDashboard = (TextView) findViewById(R.id.menuDashboard);
+        menuDashboard.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { finish(); }
+        });
         menuMovies = (TextView) findViewById(R.id.menuMovies);
         menuSeries = (TextView) findViewById(R.id.menuSeries);
         menuSearch = (TextView) findViewById(R.id.menuSearch);
@@ -180,7 +184,7 @@ public class ChannelsActivity extends Activity {
             }
         });
 
-        setSection(SEC_LIVE);
+        setSection(getIntent().getIntExtra("section", SEC_LIVE));
     }
 
     // ---------- sections ----------

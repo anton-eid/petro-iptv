@@ -38,6 +38,43 @@ final class Prefs {
                 .apply();
     }
 
+    /** Saved accounts, one line each: server, user, password. */
+    List<String[]> profiles() {
+        List<String[]> out = new ArrayList<String[]>();
+        String raw = sp.getString("profiles", "");
+        if (raw.isEmpty()) {
+            if (hasLogin()) out.add(new String[]{server(), user(), pass()});
+            return out;
+        }
+        for (String line : raw.split("\n")) {
+            if (line.isEmpty()) continue;
+            String[] parts = line.split("\t", -1);
+            if (parts.length == 3) out.add(parts);
+        }
+        return out;
+    }
+
+    /** Adds the account if it is new, updates it if it exists, and makes it active. */
+    void saveProfile(String server, String user, String pass) {
+        List<String[]> list = profiles();
+        boolean replaced = false;
+        for (int i = 0; i < list.size(); i++) {
+            String[] p = list.get(i);
+            if (p[0].equals(server) && p[1].equals(user)) {
+                list.set(i, new String[]{server, user, pass});
+                replaced = true;
+            }
+        }
+        if (!replaced) list.add(new String[]{server, user, pass});
+        StringBuilder sb = new StringBuilder();
+        for (String[] p : list) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(p[0]).append('\t').append(p[1]).append('\t').append(p[2]);
+        }
+        sp.edit().putString("profiles", sb.toString()).apply();
+        saveLogin(server, user, pass);
+    }
+
     void signOut() {
         sp.edit().remove("server").remove("user").remove("pass").apply();
     }

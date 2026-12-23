@@ -32,6 +32,11 @@
         </activity>
 
         <activity
+            android:name=".DashboardActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
+            android:exported="false" />
+
+        <activity
             android:name=".ChannelsActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
             android:exported="false" />
