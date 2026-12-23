@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Petro IPTV</string>
+    <string name="app_name">Petronius</string>
     <string name="tagline">Live TV on your television</string>
     <string name="hint_server">Server URL, e.g. http://server:8080</string>
     <string name="hint_user">Username</string>
@@ -51,4 +51,8 @@
     <string name="hint_browse">Arrows to move  \u00b7  OK to watch  \u00b7  MENU: account</string>
     <string name="featured">Featured</string>
     <string name="all_items">All</string>
+    <string name="settings">Settings</string>
+    <string name="menu_hint">Your subscription, in one place</string>
+    <string name="signed_in_as">Signed in</string>
+    <string name="version">Version</string>
 </resources>

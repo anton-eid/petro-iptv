@@ -43,4 +43,17 @@
         <item name="android:focusable">true</item>
         <item name="android:clickable">true</item>
     </style>
+    <style name="Menu">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingLeft">12dp</item>
+        <item name="android:paddingTop">9dp</item>
+        <item name="android:paddingRight">12dp</item>
+        <item name="android:paddingBottom">9dp</item>
+        <item name="android:textSize">19sp</item>
+        <item name="android:textColor">@color/menu_text</item>
+        <item name="android:background">@drawable/menu_bg</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
 </resources>

@@ -41,7 +41,7 @@ public class ChannelsActivity extends Activity {
     private static final int SEC_LIVE = 0;
     private static final int SEC_MOVIES = 1;
     private static final int SEC_SERIES = 2;
-    private static final int MAX_RESULTS = 120;
+    private static final int PAGE = 20;
 
     private static final int ROW_SEARCH = 0;
     private static final int ROW_FAVOURITES = 1;
@@ -52,8 +52,11 @@ public class ChannelsActivity extends Activity {
         final XtreamClient.Category cat;
         View view;
         LinearLayout strip;
+        final List<Object> all = new ArrayList<Object>();
         final List<Object> items = new ArrayList<Object>();
         final List<ImageView> posters = new ArrayList<ImageView>();
+        int shown;
+        View allTile;
         boolean loaded;
         boolean loading;
 
@@ -66,7 +69,7 @@ public class ChannelsActivity extends Activity {
     private Prefs prefs;
     private PosterLoader posters;
 
-    private TextView tabLive, tabMovies, tabSeries, warnLine, searchStatus;
+    private TextView menuLive, menuMovies, menuSeries, menuSearch, menuSettings, menuHint, warnLine, searchStatus;
     private EditText searchField;
     private ScrollView contentScroll;
     private LinearLayout rowsBox;
@@ -106,9 +109,13 @@ public class ChannelsActivity extends Activity {
         setContentView(R.layout.activity_channels);
         posters = new PosterLoader(this);
 
-        tabLive = (TextView) findViewById(R.id.tabLive);
-        tabMovies = (TextView) findViewById(R.id.tabMovies);
-        tabSeries = (TextView) findViewById(R.id.tabSeries);
+        menuLive = (TextView) findViewById(R.id.menuLive);
+        menuMovies = (TextView) findViewById(R.id.menuMovies);
+        menuSeries = (TextView) findViewById(R.id.menuSeries);
+        menuSearch = (TextView) findViewById(R.id.menuSearch);
+        menuSettings = (TextView) findViewById(R.id.menuSettings);
+        menuHint = (TextView) findViewById(R.id.menuHint);
+        menuHint.setText(R.string.menu_hint);
         warnLine = (TextView) findViewById(R.id.warnLine);
         contentScroll = (ScrollView) findViewById(R.id.contentScroll);
         rowsBox = (LinearLayout) findViewById(R.id.rowsBox);
@@ -132,18 +139,20 @@ public class ChannelsActivity extends Activity {
             }
         });
 
-        tabLive.setOnClickListener(new View.OnClickListener() {
+        menuLive.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { setSection(SEC_LIVE); }
         });
-        tabMovies.setOnClickListener(new View.OnClickListener() {
+        menuMovies.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { setSection(SEC_MOVIES); }
         });
-        tabSeries.setOnClickListener(new View.OnClickListener() {
+        menuSeries.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { setSection(SEC_SERIES); }
         });
-        TextView tabSearch = (TextView) findViewById(R.id.tabSearch);
-        tabSearch.setOnClickListener(new View.OnClickListener() {
+        menuSearch.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { enterSearch(); }
+        });
+        menuSettings.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showSettings(); }
         });
 
         searchField.addTextChangedListener(new TextWatcher() {
@@ -181,9 +190,9 @@ public class ChannelsActivity extends Activity {
         searchToken++;
         searching = false;
         section = s;
-        tabLive.setSelected(s == SEC_LIVE);
-        tabMovies.setSelected(s == SEC_MOVIES);
-        tabSeries.setSelected(s == SEC_SERIES);
+        menuLive.setSelected(s == SEC_LIVE);
+        menuMovies.setSelected(s == SEC_MOVIES);
+        menuSeries.setSelected(s == SEC_SERIES);
         searchLayer.setVisibility(View.GONE);
         contentScroll.setVisibility(View.VISIBLE);
         rowsBox.removeAllViews();
@@ -225,7 +234,6 @@ public class ChannelsActivity extends Activity {
         heroView = null;
         heroItem = null;
 
-        addHero();
         if (section == SEC_LIVE) addRow(new Row(ROW_FAVOURITES, null), buildFavouritesRow());
         for (XtreamClient.Category c : cats) {
             Row r = new Row(ROW_CATEGORY, c);
@@ -352,14 +360,14 @@ public class ChannelsActivity extends Activity {
         strip.setOrientation(LinearLayout.HORIZONTAL);
         strip.setPadding(Tiles.dp(this, 12), 0, Tiles.dp(this, 12), 0);
         for (XtreamClient.Channel c : prefs.favChannels()) {
-            strip.addView(makeTile(c, c.name, "", ROW_FAVOURITES));
+            strip.addView(makeTile(c, c.name, "", null));
         }
         scroll.addView(strip);
         row.addView(scroll);
         return row;
     }
 
-    private View makeTile(final Object item, String title, String imageUrl, int kind) {
+    private View makeTile(final Object item, String title, String imageUrl, final Row row) {
         String url = imageUrl == null ? "" : imageUrl;
         LinearLayout tile = Tiles.tile(this, title, url, posters);
         tile.setTag(item);
@@ -369,7 +377,10 @@ public class ChannelsActivity extends Activity {
         tile.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             public void onFocusChange(View v, boolean hasFocus) {
                 Tiles.setFocused(v, hasFocus);
-                if (hasFocus) focusedItem = item;
+                if (hasFocus) {
+                    focusedItem = item;
+                    maybeGrow(row, v);
+                }
             }
         });
         tile.setOnLongClickListener(new View.OnLongClickListener() {
@@ -456,35 +467,56 @@ public class ChannelsActivity extends Activity {
         r.strip.removeAllViews();
         r.items.clear();
         r.posters.clear();
-        int count = 0;
-        for (Object o : value) {
-            if (count++ >= 24) break;
-            String title;
-            String image;
-            if (o instanceof XtreamClient.Channel) {
-                XtreamClient.Channel c = (XtreamClient.Channel) o;
-                title = c.name;
-                image = c.icon;
-            } else if (o instanceof XtreamClient.VodItem) {
-                XtreamClient.VodItem m = (XtreamClient.VodItem) o;
-                title = m.name;
-                image = m.poster;
-            } else {
-                XtreamClient.SeriesItem s = (XtreamClient.SeriesItem) o;
-                title = s.name;
-                image = s.cover;
-            }
-            View tile = makeTile(o, title, image, ROW_CATEGORY);
-            r.items.add(o);
-            r.strip.addView(tile);
-        }
-        if (r.cat != null && value.size() > 24) {
-            r.strip.addView(makeMoreTile(r.cat, value.size()));
+        r.all.addAll(value);
+        r.shown = 0;
+        r.allTile = null;
+        appendPage(r);
+        if (r.cat != null && r.view instanceof LinearLayout) {
+            TextView heading = (TextView) ((LinearLayout) r.view).getChildAt(0);
+            heading.setText(r.cat.name + "  \u00b7  " + r.all.size());
         }
         r.loaded = true;
-        if (heroItem == null && !r.items.isEmpty()) {
-            setHero(r.items.get(0));
+    }
+
+    /** Adds the next page of a row's items, keeping the All tile last. */
+    private void appendPage(Row r) {
+        if (r.allTile != null) {
+            r.strip.removeView(r.allTile);
+            r.allTile = null;
         }
+        int end = Math.min(r.all.size(), r.shown + PAGE);
+        for (int i = r.shown; i < end; i++) {
+            Object o = r.all.get(i);
+            r.strip.addView(makeTile(o, titleOf(o), imageOf(o), r));
+            r.items.add(o);
+        }
+        r.shown = end;
+        if (r.cat != null && r.all.size() > r.shown) {
+            r.allTile = makeMoreTile(r.cat, r.all.size());
+            r.strip.addView(r.allTile);
+        }
+    }
+
+    /** Focus near the end of a row pulls in the next page. */
+    private void maybeGrow(Row r, View tile) {
+        if (r == null || r.cat == null || r.allTile == null) return;
+        if (r.shown >= r.all.size()) return;
+        int index = r.strip.indexOfChild(tile);
+        if (index >= 0 && index >= r.shown - 5) appendPage(r);
+    }
+
+    private String titleOf(Object o) {
+        if (o instanceof XtreamClient.Channel) return ((XtreamClient.Channel) o).name;
+        if (o instanceof XtreamClient.VodItem) return ((XtreamClient.VodItem) o).name;
+        if (o instanceof XtreamClient.SeriesItem) return ((XtreamClient.SeriesItem) o).name;
+        return "";
+    }
+
+    private String imageOf(Object o) {
+        if (o instanceof XtreamClient.Channel) return ((XtreamClient.Channel) o).icon;
+        if (o instanceof XtreamClient.VodItem) return ((XtreamClient.VodItem) o).poster;
+        if (o instanceof XtreamClient.SeriesItem) return ((XtreamClient.SeriesItem) o).cover;
+        return "";
     }
 
     /** The tile at the end of a long row that opens the whole category. */
@@ -705,7 +737,6 @@ public class ChannelsActivity extends Activity {
     }
 
     private void addResult(Object o, String name) {
-        if (results.size() >= MAX_RESULTS) return;
         if (name == null) return;
         if (!name.toLowerCase(Locale.US).contains(query.toLowerCase(Locale.US))) return;
         results.add(o);
@@ -766,6 +797,28 @@ public class ChannelsActivity extends Activity {
                     .setNegativeButton(R.string.cancel, null);
         }
         b.show();
+    }
+
+    private void showSettings() {
+        String ver = "";
+        try {
+            ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+        }
+        String body = getString(R.string.signed_in_as) + "\n" + prefs.server() + "\n" + prefs.user()
+                + "\n\n" + getString(R.string.version) + " " + ver;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.settings)
+                .setMessage(body)
+                .setPositiveButton(R.string.sign_out, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        prefs.signOut();
+                        startActivity(new Intent(ChannelsActivity.this, LoginActivity.class));
+                        finish();
+                    }
+                })
+                .setNegativeButton(R.string.close, null)
+                .show();
     }
 
     private void showAccount() {

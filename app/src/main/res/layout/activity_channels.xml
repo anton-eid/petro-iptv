@@ -7,58 +7,72 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:orientation="horizontal">
 
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="50dp"
+            android:layout_width="300dp"
+            android:layout_height="match_parent"
             android:background="@color/panel"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingLeft="14dp"
-            android:paddingRight="14dp">
+            android:orientation="vertical"
+            android:paddingLeft="18dp"
+            android:paddingTop="22dp"
+            android:paddingRight="18dp">
 
             <TextView
-                android:id="@+id/tabLive"
-                style="@style/Tab"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/app_name"
+                android:textColor="@color/accent"
+                android:textSize="26sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/menuHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/text_dim"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/menuLive"
+                style="@style/Menu"
+                android:layout_marginTop="26dp"
                 android:text="@string/tab_live" />
 
             <TextView
-                android:id="@+id/tabMovies"
-                style="@style/Tab"
+                android:id="@+id/menuMovies"
+                style="@style/Menu"
                 android:text="@string/tab_movies" />
 
             <TextView
-                android:id="@+id/tabSeries"
-                style="@style/Tab"
+                android:id="@+id/menuSeries"
+                style="@style/Menu"
                 android:text="@string/tab_series" />
 
             <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1" />
-
-            <TextView
-                android:id="@+id/tabSearch"
-                style="@style/Tab"
-                android:layout_marginRight="10dp"
+                android:id="@+id/menuSearch"
+                style="@style/Menu"
                 android:text="@string/search_row" />
 
             <TextView
+                android:id="@+id/menuSettings"
+                style="@style/Menu"
+                android:text="@string/settings" />
+
+            <TextView
                 android:id="@+id/warnLine"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxWidth="520dp"
-                android:singleLine="true"
+                android:layout_marginTop="18dp"
                 android:textColor="#FFE0B25C"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:visibility="gone" />
         </LinearLayout>
 
         <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
 
             <ScrollView
@@ -148,7 +162,7 @@
         android:id="@+id/loadingBox"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#EE0A1218"
+        android:background="#EE000000"
         android:gravity="center"
         android:orientation="vertical"
         android:visibility="gone">
