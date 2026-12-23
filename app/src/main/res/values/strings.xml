@@ -36,4 +36,13 @@
     <string name="favourite_add">Add to favourites</string>
     <string name="favourite_remove">Remove from favourites</string>
     <string name="account_item">Account</string>
+    <string name="tab_search">Search</string>
+    <string name="search_hint">Search channels, films and series</string>
+    <string name="search_min">Type at least two letters.</string>
+    <string name="searching">Searching\u2026</string>
+    <string name="no_matches">No matches.</string>
+    <string name="results">results</string>
+    <string name="label_channel">Channel</string>
+    <string name="label_movie">Movie</string>
+    <string name="label_series">Series</string>
 </resources>

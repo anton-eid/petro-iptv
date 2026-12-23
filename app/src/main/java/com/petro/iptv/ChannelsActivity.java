@@ -5,25 +5,34 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * The whole catalogue in one screen: three tabs (Live, Movies, Series), the
- * categories of the chosen tab on the left, and its items on the right.
+ * The whole catalogue in one screen: tabs for Live, Movies, Series and Search,
+ * the categories of the chosen tab on the left, its items on the right.
  *
  * Only one category is ever loaded, and switching tab drops the previous list,
- * so two catalogues never sit in memory at once on a weak television.
+ * so two catalogues never sit in memory at once on a weak television. Search
+ * walks the categories one request at a time, showing what it has found so far
+ * instead of freezing the screen.
  */
 public class ChannelsActivity extends Activity {
 
@@ -31,22 +40,53 @@ public class ChannelsActivity extends Activity {
     private static final int SEC_LIVE = 0;
     private static final int SEC_MOVIES = 1;
     private static final int SEC_SERIES = 2;
+    private static final int SEC_SEARCH = 3;
+    private static final int MAX_RESULTS = 120;
+
+    /** One row in the search results. */
+    private static final class Result {
+        final int section;
+        final int id;
+        final String name;
+        final String label;
+        final String ext;
+        final String poster;
+
+        Result(int section, int id, String name, String label, String ext, String poster) {
+            this.section = section;
+            this.id = id;
+            this.name = name;
+            this.label = label;
+            this.ext = ext;
+            this.poster = poster;
+        }
+    }
 
     private Prefs prefs;
     private PosterLoader posters;
     private ListView catList, itemList;
-    private TextView catTitle, catCount, warnLine, tabLive, tabMovies, tabSeries, railLabel;
-    private View loadingBox;
+    private TextView catTitle, catCount, warnLine, tabLive, tabMovies, tabSeries, tabSearch, searchStatus;
+    private View loadingBox, railBox, searchBox;
     private TextView loadingText;
+    private EditText searchField;
 
     private final List<XtreamClient.Category> cats = new ArrayList<XtreamClient.Category>();
     private final List<Object> items = new ArrayList<Object>();
+    private final HashSet<String> seen = new HashSet<String>();
     private CategoryAdapter catAdapter;
     private RowAdapter rowAdapter;
 
     private int section = SEC_LIVE;
     private String currentCat;
     private int loadToken;
+
+    private int searchToken;
+    private String query = "";
+    private List<Object> stashed;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final Runnable runQuery = new Runnable() {
+        public void run() { startSearch(); }
+    };
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -65,14 +105,18 @@ public class ChannelsActivity extends Activity {
         catTitle = (TextView) findViewById(R.id.catTitle);
         catCount = (TextView) findViewById(R.id.catCount);
         warnLine = (TextView) findViewById(R.id.warnLine);
-        railLabel = (TextView) findViewById(R.id.railLabel);
         loadingBox = findViewById(R.id.loadingBox);
         loadingText = (TextView) findViewById(R.id.loadingText);
+        railBox = findViewById(R.id.railBox);
+        searchBox = findViewById(R.id.searchBox);
+        searchField = (EditText) findViewById(R.id.searchField);
+        searchStatus = (TextView) findViewById(R.id.searchStatus);
         tabLive = (TextView) findViewById(R.id.tabLive);
         tabMovies = (TextView) findViewById(R.id.tabMovies);
         tabSeries = (TextView) findViewById(R.id.tabSeries);
+        tabSearch = (TextView) findViewById(R.id.tabSearch);
 
-        if (prefs.server().toLowerCase().startsWith("http://")) {
+        if (prefs.server().toLowerCase(Locale.US).startsWith("http://")) {
             warnLine.setText(R.string.http_warn);
             warnLine.setVisibility(View.VISIBLE);
         }
@@ -115,6 +159,29 @@ public class ChannelsActivity extends Activity {
         tabSeries.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { setSection(SEC_SERIES); }
         });
+        tabSearch.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { setSection(SEC_SEARCH); }
+        });
+
+        searchField.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+
+            public void onTextChanged(CharSequence s, int a, int b, int c) { }
+
+            public void afterTextChanged(Editable s) {
+                ui.removeCallbacks(runQuery);
+                query = s.toString().trim();
+                if (query.length() < 2) {
+                    cancelSearch();
+                    items.clear();
+                    rowAdapter.notifyDataSetChanged();
+                    searchStatus.setText(R.string.search_min);
+                    return;
+                }
+                searchStatus.setText(R.string.searching);
+                ui.postDelayed(runQuery, 450);
+            }
+        });
 
         setSection(SEC_LIVE);
         catList.requestFocus();
@@ -123,19 +190,39 @@ public class ChannelsActivity extends Activity {
     // ---- sections ----
 
     private void setSection(int s) {
+        if (section != SEC_SEARCH) stashed = new ArrayList<Object>(items);
+        cancelSearch();
+        ui.removeCallbacks(runQuery);
         section = s;
         tabLive.setSelected(s == SEC_LIVE);
         tabMovies.setSelected(s == SEC_MOVIES);
         tabSeries.setSelected(s == SEC_SERIES);
+        tabSearch.setSelected(s == SEC_SEARCH);
         cats.clear();
         items.clear();
         catAdapter.notifyDataSetChanged();
         rowAdapter.notifyDataSetChanged();
         posters.clear();
         currentCat = null;
+        catCount.setText("");
+
+        if (s == SEC_SEARCH) {
+            railBox.setVisibility(View.GONE);
+            searchBox.setVisibility(View.VISIBLE);
+            catTitle.setVisibility(View.GONE);
+            catCount.setVisibility(View.GONE);
+            searchField.setText("");
+            searchStatus.setText(R.string.search_min);
+            searchField.requestFocus();
+            return;
+        }
+
+        railBox.setVisibility(View.VISIBLE);
+        searchBox.setVisibility(View.GONE);
+        catTitle.setVisibility(View.VISIBLE);
+        catCount.setVisibility(View.VISIBLE);
         catTitle.setText(s == SEC_LIVE ? R.string.tab_live
                 : s == SEC_MOVIES ? R.string.tab_movies : R.string.tab_series);
-        catCount.setText("");
         loadCategories();
     }
 
@@ -201,7 +288,7 @@ public class ChannelsActivity extends Activity {
                             rowAdapter.notifyDataSetChanged();
                             itemList.setSelection(0);
                             setCount(items.isEmpty() ? getString(R.string.empty_category)
-                                    : items.size() + " " + getString(R.string.channels).toLowerCase());
+                                    : items.size() + " " + getString(R.string.channels).toLowerCase(Locale.US));
                         }
 
                         public void fail(String message) {
@@ -220,7 +307,8 @@ public class ChannelsActivity extends Activity {
                             items.addAll(value);
                             rowAdapter.notifyDataSetChanged();
                             itemList.setSelection(0);
-                            setCount(items.isEmpty() ? getString(R.string.nothing_here) : items.size() + " " + getString(R.string.tab_movies).toLowerCase());
+                            setCount(items.isEmpty() ? getString(R.string.nothing_here)
+                                    : items.size() + " " + getString(R.string.tab_movies).toLowerCase(Locale.US));
                         }
 
                         public void fail(String message) {
@@ -239,7 +327,8 @@ public class ChannelsActivity extends Activity {
                             items.addAll(value);
                             rowAdapter.notifyDataSetChanged();
                             itemList.setSelection(0);
-                            setCount(items.isEmpty() ? getString(R.string.nothing_here) : items.size() + " " + getString(R.string.tab_series).toLowerCase());
+                            setCount(items.isEmpty() ? getString(R.string.nothing_here)
+                                    : items.size() + " " + getString(R.string.tab_series).toLowerCase(Locale.US));
                         }
 
                         public void fail(String message) {
@@ -263,7 +352,176 @@ public class ChannelsActivity extends Activity {
         rowAdapter.notifyDataSetChanged();
         itemList.setSelection(0);
         setCount(items.isEmpty() ? getString(R.string.empty_favs)
-                : items.size() + " " + getString(R.string.channels).toLowerCase());
+                : items.size() + " " + getString(R.string.channels).toLowerCase(Locale.US));
+    }
+
+    // ---- search ----
+
+    private void cancelSearch() {
+        searchToken++;
+    }
+
+    private void startSearch() {
+        final int token = ++searchToken;
+        items.clear();
+        seen.clear();
+        rowAdapter.notifyDataSetChanged();
+        searchStatus.setText(R.string.searching);
+        filterStashed();
+        searchLiveCats(token);
+    }
+
+    /** Whatever was already loaded is filtered first, so results appear immediately. */
+    private void filterStashed() {
+        if (stashed == null) return;
+        for (Object o : stashed) {
+            if (o instanceof XtreamClient.Channel) {
+                XtreamClient.Channel c = (XtreamClient.Channel) o;
+                addResult(new Result(SEC_LIVE, c.id, c.name, getString(R.string.label_channel), null, null));
+            } else if (o instanceof XtreamClient.VodItem) {
+                XtreamClient.VodItem v = (XtreamClient.VodItem) o;
+                addResult(new Result(SEC_MOVIES, v.id, v.name, getString(R.string.label_movie), v.ext, v.poster));
+            } else if (o instanceof XtreamClient.SeriesItem) {
+                XtreamClient.SeriesItem s = (XtreamClient.SeriesItem) o;
+                addResult(new Result(SEC_SERIES, s.id, s.name, getString(R.string.label_series), null, s.cover));
+            }
+        }
+        stashed = null;
+        rowAdapter.notifyDataSetChanged();
+    }
+
+    private boolean matches(String name) {
+        return name != null && name.toLowerCase(Locale.US).contains(query.toLowerCase(Locale.US));
+    }
+
+    private void addResult(Result r) {
+        if (items.size() >= MAX_RESULTS) return;
+        if (!matches(r.name)) return;
+        if (!seen.add(r.section + ":" + r.id)) return;
+        items.add(r);
+    }
+
+    private void searchLiveCats(final int token) {
+        XtreamClient.liveCategories(prefs.server(), prefs.user(), prefs.pass(),
+                new XtreamClient.Cb<List<XtreamClient.Category>>() {
+                    public void ok(List<XtreamClient.Category> value) {
+                        searchLiveItems(token, value, 0);
+                    }
+
+                    public void fail(String message) {
+                        searchVodCats(token);
+                    }
+                });
+    }
+
+    private void searchLiveItems(final int token, final List<XtreamClient.Category> catsOf, final int index) {
+        if (token != searchToken || isFinishing()) return;
+        if (index >= catsOf.size()) {
+            searchVodCats(token);
+            return;
+        }
+        searchStatus.setText(getString(R.string.searching) + "  "
+                + getString(R.string.label_channel).toLowerCase(Locale.US) + "  " + (index + 1) + "/" + catsOf.size());
+        XtreamClient.liveChannels(prefs.server(), prefs.user(), prefs.pass(), catsOf.get(index).id,
+                new XtreamClient.Cb<List<XtreamClient.Channel>>() {
+                    public void ok(List<XtreamClient.Channel> value) {
+                        if (token != searchToken) return;
+                        for (XtreamClient.Channel c : value) {
+                            addResult(new Result(SEC_LIVE, c.id, c.name, getString(R.string.label_channel), null, null));
+                        }
+                        rowAdapter.notifyDataSetChanged();
+                        searchLiveItems(token, catsOf, index + 1);
+                    }
+
+                    public void fail(String message) {
+                        searchLiveItems(token, catsOf, index + 1);
+                    }
+                });
+    }
+
+    private void searchVodCats(final int token) {
+        if (token != searchToken) return;
+        XtreamClient.vodCategories(prefs.server(), prefs.user(), prefs.pass(),
+                new XtreamClient.Cb<List<XtreamClient.Category>>() {
+                    public void ok(List<XtreamClient.Category> value) {
+                        searchVodItems(token, value, 0);
+                    }
+
+                    public void fail(String message) {
+                        searchSeriesCats(token);
+                    }
+                });
+    }
+
+    private void searchVodItems(final int token, final List<XtreamClient.Category> catsOf, final int index) {
+        if (token != searchToken || isFinishing()) return;
+        if (index >= catsOf.size()) {
+            searchSeriesCats(token);
+            return;
+        }
+        searchStatus.setText(getString(R.string.searching) + "  "
+                + getString(R.string.label_movie).toLowerCase(Locale.US) + "  " + (index + 1) + "/" + catsOf.size());
+        XtreamClient.vodStreams(prefs.server(), prefs.user(), prefs.pass(), catsOf.get(index).id,
+                new XtreamClient.Cb<List<XtreamClient.VodItem>>() {
+                    public void ok(List<XtreamClient.VodItem> value) {
+                        if (token != searchToken) return;
+                        for (XtreamClient.VodItem v : value) {
+                            addResult(new Result(SEC_MOVIES, v.id, v.name, getString(R.string.label_movie), v.ext, v.poster));
+                        }
+                        rowAdapter.notifyDataSetChanged();
+                        searchVodItems(token, catsOf, index + 1);
+                    }
+
+                    public void fail(String message) {
+                        searchVodItems(token, catsOf, index + 1);
+                    }
+                });
+    }
+
+    private void searchSeriesCats(final int token) {
+        if (token != searchToken) return;
+        XtreamClient.seriesCategories(prefs.server(), prefs.user(), prefs.pass(),
+                new XtreamClient.Cb<List<XtreamClient.Category>>() {
+                    public void ok(List<XtreamClient.Category> value) {
+                        searchSeriesItems(token, value, 0);
+                    }
+
+                    public void fail(String message) {
+                        finishSearch(token);
+                    }
+                });
+    }
+
+    private void searchSeriesItems(final int token, final List<XtreamClient.Category> catsOf, final int index) {
+        if (token != searchToken || isFinishing()) return;
+        if (index >= catsOf.size()) {
+            finishSearch(token);
+            return;
+        }
+        searchStatus.setText(getString(R.string.searching) + "  "
+                + getString(R.string.label_series).toLowerCase(Locale.US) + "  " + (index + 1) + "/" + catsOf.size());
+        XtreamClient.seriesList(prefs.server(), prefs.user(), prefs.pass(), catsOf.get(index).id,
+                new XtreamClient.Cb<List<XtreamClient.SeriesItem>>() {
+                    public void ok(List<XtreamClient.SeriesItem> value) {
+                        if (token != searchToken) return;
+                        for (XtreamClient.SeriesItem s : value) {
+                            addResult(new Result(SEC_SERIES, s.id, s.name, getString(R.string.label_series), null, s.cover));
+                        }
+                        rowAdapter.notifyDataSetChanged();
+                        searchSeriesItems(token, catsOf, index + 1);
+                    }
+
+                    public void fail(String message) {
+                        searchSeriesItems(token, catsOf, index + 1);
+                    }
+                });
+    }
+
+    private void finishSearch(int token) {
+        if (token != searchToken) return;
+        searchStatus.setText(items.isEmpty()
+                ? getString(R.string.no_matches)
+                : items.size() + " " + getString(R.string.results));
     }
 
     // ---- actions ----
@@ -273,26 +531,43 @@ public class ChannelsActivity extends Activity {
         Object o = items.get(position);
         if (o instanceof XtreamClient.Channel) {
             XtreamClient.Channel c = (XtreamClient.Channel) o;
-            Intent i = new Intent(this, PlayerActivity.class);
-            i.putExtra("id", c.id);
-            i.putExtra("name", c.name);
-            i.putExtra("kind", "live");
-            startActivity(i);
+            playLive(c.id, c.name);
         } else if (o instanceof XtreamClient.VodItem) {
             XtreamClient.VodItem v = (XtreamClient.VodItem) o;
-            Intent i = new Intent(this, PlayerActivity.class);
-            i.putExtra("id", v.id);
-            i.putExtra("name", v.name);
-            i.putExtra("kind", "movie");
-            i.putExtra("ext", v.ext);
-            startActivity(i);
+            playMovie(v.id, v.name, v.ext);
         } else if (o instanceof XtreamClient.SeriesItem) {
             XtreamClient.SeriesItem s = (XtreamClient.SeriesItem) o;
-            Intent i = new Intent(this, SeriesActivity.class);
-            i.putExtra("id", s.id);
-            i.putExtra("name", s.name);
-            startActivity(i);
+            openSeries(s.id, s.name);
+        } else if (o instanceof Result) {
+            Result r = (Result) o;
+            if (r.section == SEC_LIVE) playLive(r.id, r.name);
+            else if (r.section == SEC_MOVIES) playMovie(r.id, r.name, r.ext);
+            else openSeries(r.id, r.name);
         }
+    }
+
+    private void playLive(int id, String name) {
+        Intent i = new Intent(this, PlayerActivity.class);
+        i.putExtra("id", id);
+        i.putExtra("name", name);
+        i.putExtra("kind", "live");
+        startActivity(i);
+    }
+
+    private void playMovie(int id, String name, String ext) {
+        Intent i = new Intent(this, PlayerActivity.class);
+        i.putExtra("id", id);
+        i.putExtra("name", name);
+        i.putExtra("kind", "movie");
+        i.putExtra("ext", ext);
+        startActivity(i);
+    }
+
+    private void openSeries(int id, String name) {
+        Intent i = new Intent(this, SeriesActivity.class);
+        i.putExtra("id", id);
+        i.putExtra("name", name);
+        startActivity(i);
     }
 
     private void showLoading(String message) {
@@ -456,6 +731,17 @@ public class ChannelsActivity extends Activity {
                 title.setText(s.name);
                 poster.setVisibility(View.VISIBLE);
                 posters.load(s.cover, poster);
+            } else if (o instanceof Result) {
+                Result r = (Result) o;
+                title.setText(r.name);
+                sub.setText(r.label);
+                sub.setVisibility(View.VISIBLE);
+                if (r.section == SEC_LIVE) {
+                    star.setText(prefs.isFav(r.id) ? "\u2605" : "");
+                } else {
+                    poster.setVisibility(View.VISIBLE);
+                    posters.load(r.poster, poster);
+                }
             }
             return v;
         }
