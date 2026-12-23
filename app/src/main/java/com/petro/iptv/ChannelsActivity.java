@@ -478,10 +478,56 @@ public class ChannelsActivity extends Activity {
             r.items.add(o);
             r.strip.addView(tile);
         }
+        if (r.cat != null && value.size() > 24) {
+            r.strip.addView(makeMoreTile(r.cat, value.size()));
+        }
         r.loaded = true;
         if (heroItem == null && !r.items.isEmpty()) {
             setHero(r.items.get(0));
         }
+    }
+
+    /** The tile at the end of a long row that opens the whole category. */
+    private View makeMoreTile(final XtreamClient.Category cat, final int total) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(android.view.Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                Tiles.dp(this, Tiles.TILE_W + 8), Tiles.dp(this, Tiles.TILE_H + 26));
+        lp.setMargins(Tiles.dp(this, 6), Tiles.dp(this, 4), Tiles.dp(this, 6), Tiles.dp(this, 4));
+        box.setLayoutParams(lp);
+        box.setBackground(Tiles.rounded(this, 0xFF13222C, 0xFF24404F, 1, 8));
+        box.setFocusable(true);
+
+        TextView big = new TextView(this);
+        big.setText("+");
+        big.setTextSize(30);
+        big.setTextColor(0xFF22D3EE);
+        big.setGravity(android.view.Gravity.CENTER);
+        box.addView(big);
+
+        TextView label = new TextView(this);
+        label.setText(getString(R.string.all_items) + " " + total);
+        label.setTextSize(12);
+        label.setTextColor(0xFFB9C7D0);
+        label.setGravity(android.view.Gravity.CENTER);
+        box.addView(label);
+
+        box.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Intent i = new Intent(ChannelsActivity.this, CategoryActivity.class);
+                i.putExtra(CategoryActivity.EXTRA_SECTION, section);
+                i.putExtra(CategoryActivity.EXTRA_CAT_ID, cat.id);
+                i.putExtra(CategoryActivity.EXTRA_CAT_NAME, cat.name);
+                startActivity(i);
+            }
+        });
+        box.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            public void onFocusChange(View v, boolean hasFocus) {
+                Tiles.setFocused(v, hasFocus);
+            }
+        });
+        return box;
     }
 
     private void setHero(Object o) {

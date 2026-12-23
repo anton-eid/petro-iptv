@@ -41,5 +41,15 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
             android:exported="false"
             android:theme="@style/PlayerTheme" />
+
+        <activity
+            android:name=".SeriesActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
+            android:exported="false" />
+
+        <activity
+            android:name=".CategoryActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
+            android:exported="false" />
     </application>
 </manifest>
