@@ -88,11 +88,12 @@ final class Tiles {
         row.setOrientation(LinearLayout.VERTICAL);
         row.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        row.setPadding(0, 0, 0, dp(c, 14));
         TextView heading = new TextView(c);
         heading.setText(title);
         heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         heading.setTextColor(0xFFE6EEF4);
-        heading.setPadding(dp(c, 18), dp(c, 8), dp(c, 18), dp(c, 2));
+        heading.setPadding(dp(c, 18), dp(c, 20), dp(c, 18), dp(c, 6));
         row.addView(heading);
         return row;
     }
