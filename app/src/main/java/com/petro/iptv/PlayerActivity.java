@@ -10,10 +10,12 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
 
+import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
@@ -42,7 +44,7 @@ import java.util.Locale;
 public class PlayerActivity extends Activity {
 
     private PlayerView playerView;
-    private TextView chTitle, chStatus, backHint;
+    private TextView chTitle, chStatus, backHint, liveDelay;
     private View overlay;
     private ExoPlayer player;
 
@@ -67,6 +69,9 @@ public class PlayerActivity extends Activity {
                         chStatus.setText(R.string.reconnecting);
                         overlay.setVisibility(View.VISIBLE);
                         try {
+                            // Back to the live edge, not to where it stopped, so the
+                            // picture does not drift further and further behind.
+                            if (isLive()) player.seekToDefaultPosition();
                             player.prepare();
                         } catch (Exception ignored) {
                         }
@@ -103,6 +108,7 @@ public class PlayerActivity extends Activity {
         chStatus = (TextView) findViewById(R.id.chStatus);
         overlay = findViewById(R.id.overlay);
         backHint = (TextView) findViewById(R.id.backHint);
+        liveDelay = (TextView) findViewById(R.id.liveDelay);
 
         int id = getIntent().getIntExtra("id", 0);
         String name = getIntent().getStringExtra("name");
@@ -154,7 +160,8 @@ public class PlayerActivity extends Activity {
                 && !"local".equals(getIntent().getStringExtra("kind"));
         DefaultLoadControl.Builder lb = new DefaultLoadControl.Builder();
         if (live) {
-            lb.setBufferDurationsMs(15000, 60000, 3000, 6000);
+            // Live stays live: a small buffer, so what he sees is what is happening.
+            lb.setBufferDurationsMs(4000, 10000, 1500, 3000);
         } else {
             lb.setBufferDurationsMs(8000, 30000, 1200, 2500);
         }
@@ -187,14 +194,50 @@ public class PlayerActivity extends Activity {
         playerView.setPlayer(player);
         String src = urls.get(attempt);
         Uri uri = src.startsWith("/") ? Uri.fromFile(new java.io.File(src)) : Uri.parse(src);
-        player.setMediaItem(MediaItem.fromUri(uri));
+        MediaItem item = MediaItem.fromUri(uri);
+        if (live) {
+            // Aim three seconds behind the live edge, not as far back as the buffer allows.
+            item = item.buildUpon()
+                    .setLiveConfiguration(new MediaItem.LiveConfiguration.Builder()
+                            .setTargetOffsetMs(3000)
+                            .build())
+                    .build();
+        }
+        player.setMediaItem(item);
         player.prepare();
         player.setPlayWhenReady(true);
         reconnects = 0;
         stalledSince = 0;
         ui.removeCallbacks(stallWatch);
         ui.postDelayed(stallWatch, 3000);
+        ui.removeCallbacks(delayTick);
+        ui.postDelayed(delayTick, 1200);
     }
+
+    private boolean isLive() {
+        String k = getIntent().getStringExtra("kind");
+        return !"movie".equals(k) && !"episode".equals(k) && !"local".equals(k);
+    }
+
+    /** How far behind the live edge the picture is, once a second, so he can see it is live. */
+    private final Runnable delayTick = new Runnable() {
+        public void run() {
+            if (player == null) return;
+            if (isLive()) {
+                long offset = player.getCurrentLiveOffset();
+                if (offset != C.TIME_UNSET && offset >= 0) {
+                    liveDelay.setText("LIVE  \u2212" + (offset / 1000) + "s");
+                    liveDelay.setVisibility(View.VISIBLE);
+                } else {
+                    liveDelay.setText("LIVE");
+                    liveDelay.setVisibility(View.VISIBLE);
+                }
+            } else {
+                liveDelay.setVisibility(View.GONE);
+            }
+            ui.postDelayed(this, 1000);
+        }
+    };
 
     private void nextAttempt(PlaybackException error) {
         attempt++;
@@ -270,8 +313,46 @@ public class PlayerActivity extends Activity {
                 .show();
     }
 
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_MENU) {
+            final String kind = getIntent().getStringExtra("kind");
+            final String title = getIntent().getStringExtra("name");
+            if ("movie".equals(kind) || "episode".equals(kind)) {
+                new AlertDialog.Builder(this)
+                        .setTitle(title)
+                        .setItems(new CharSequence[]{getString(R.string.download)},
+                                new DialogInterface.OnClickListener() {
+                                    public void onClick(DialogInterface d, int which) {
+                                        DownloadItem item = new DownloadItem();
+                                        item.kind = kind;
+                                        item.streamId = getIntent().getIntExtra("id", 0);
+                                        item.name = title;
+                                        item.ext = getIntent().getStringExtra("ext");
+                                        item.created = System.currentTimeMillis();
+                                        if (DownloadStore.get(PlayerActivity.this).enqueue(item)) {
+                                            DownloadService.start(PlayerActivity.this, item.key());
+                                            chStatus.setText(R.string.download_queued);
+                                            overlay.setVisibility(View.VISIBLE);
+                                        }
+                                    }
+                                })
+                        .show();
+            } else {
+                new AlertDialog.Builder(this)
+                        .setTitle(R.string.download)
+                        .setMessage(R.string.live_no_download)
+                        .setPositiveButton(R.string.close, null)
+                        .show();
+            }
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
     private void releasePlayer() {
         ui.removeCallbacks(stallWatch);
+        ui.removeCallbacks(delayTick);
         if (player != null) {
             player.release();
             player = null;

@@ -78,4 +78,11 @@
     <string name="download_queued">Downloading starts in a moment. You can close the app.</string>
     <string name="trying">Trying %1$s</string>
     <string name="reconnecting">Reconnecting\u2026</string>
+    <string name="label_episode">Episode</string>
+    <string name="detail_not_saved">Not saved on this device yet.</string>
+    <string name="cancel_download">Cancel download</string>
+    <string name="delete_download_short">Delete download</string>
+    <string name="delete_all">Delete all downloads</string>
+    <string name="downloads_take">downloads take %1$s</string>
+    <string name="live_no_download">Live channels cannot be downloaded. Only films and episodes can be saved.</string>
 </resources>

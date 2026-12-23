@@ -98,6 +98,19 @@ class DownloadStore {
         save();
     }
 
+    synchronized void removeAll() {
+        for (DownloadItem d : new ArrayList<DownloadItem>(items)) {
+            if (d.path != null && !d.path.isEmpty()) {
+                try {
+                    new File(d.path).delete();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        items.clear();
+        save();
+    }
+
     synchronized void cancel(String key) {
         DownloadItem d = find(key);
         if (d == null) return;

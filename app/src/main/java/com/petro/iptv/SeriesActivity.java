@@ -66,7 +66,7 @@ public class SeriesActivity extends Activity {
         });
         episodeList.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                if (position < episodes.size()) play(episodes.get(position));
+                if (position < episodes.size()) open(episodes.get(position));
             }
         });
 
@@ -114,6 +114,17 @@ public class SeriesActivity extends Activity {
         episodeAdapter.notifyDataSetChanged();
         episodeList.setSelection(0);
         episodeCount.setText(s.name + "  \u00b7  " + episodes.size() + " " + getString(R.string.episodes));
+    }
+
+    /** An episode opens its own screen, where Play and Download sit together. */
+    private void open(XtreamClient.Episode e) {
+        Intent i = new Intent(this, FilmDetailActivity.class);
+        i.putExtra("kind", "episode");
+        i.putExtra("id", e.id);
+        i.putExtra("name", e.title);
+        i.putExtra("ext", e.ext);
+        i.putExtra("sub", getIntent().getStringExtra("name"));
+        startActivity(i);
     }
 
     private void play(XtreamClient.Episode e) {

@@ -49,7 +49,7 @@ public class ChannelsActivity extends Activity {
     private Prefs prefs;
     private PosterLoader posters;
 
-    private TextView sectionLabel, catTitle, catCount, searchStatus, loadingText, warnLine;
+    private TextView sectionLabel, catTitle, catCount, searchStatus, loadingText;
     private ListView catList, resultList;
     private GridView grid;
     private EditText searchField;
@@ -100,7 +100,6 @@ public class ChannelsActivity extends Activity {
         posters = new PosterLoader(this);
 
         sectionLabel = (TextView) findViewById(R.id.sectionLabel);
-        warnLine = (TextView) findViewById(R.id.warnLine);
         catList = (ListView) findViewById(R.id.categoryList);
         catTitle = (TextView) findViewById(R.id.catTitle);
         catCount = (TextView) findViewById(R.id.catCount);
@@ -111,31 +110,6 @@ public class ChannelsActivity extends Activity {
         resultList = (ListView) findViewById(R.id.channelList);
         loadingBox = findViewById(R.id.loadingBox);
         loadingText = (TextView) findViewById(R.id.loadingText);
-
-        // Said once, then gone: a plain http address is worth mentioning a single time.
-        if (prefs.server().toLowerCase(Locale.US).startsWith("http://") && !prefs.httpWarnSeen()) {
-            prefs.markHttpWarnSeen();
-            warnLine.setText(R.string.http_warn);
-            warnLine.setVisibility(View.VISIBLE);
-            warnLine.setAlpha(1f);
-            warnLine.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { hideWarn(); }
-            });
-            ui.postDelayed(new Runnable() {
-                public void run() { hideWarn(); }
-            }, 9000);
-        }
-
-        grid.post(new Runnable() {
-            public void run() { sizeGrid(); }
-        });
-
-        boolean touch = getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
-        View searchButton = findViewById(R.id.searchButton);
-        searchButton.setVisibility(touch ? View.VISIBLE : View.GONE);
-        searchButton.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { enterSearch(); }
-        });
 
         catAdapter = new CatAdapter();
         tileAdapter = new TileAdapter();
@@ -159,7 +133,7 @@ public class ChannelsActivity extends Activity {
         });
         grid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                if (position < shown.size()) play(shown.get(position));
+                if (position < shown.size()) open(shown.get(position));
             }
         });
         grid.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -354,6 +328,25 @@ public class ChannelsActivity extends Activity {
         catAdapter.notifyDataSetChanged();
     }
 
+    /** A film opens its own screen, where Play and Download sit together. */
+    private void open(Object o) {
+        if (o instanceof XtreamClient.VodItem) {
+            XtreamClient.VodItem m = (XtreamClient.VodItem) o;
+            Intent i = new Intent(this, FilmDetailActivity.class);
+            i.putExtra("kind", "movie");
+            i.putExtra("id", m.id);
+            i.putExtra("name", m.name);
+            i.putExtra("ext", m.ext);
+            i.putExtra("poster", m.poster);
+            String sub = m.year > 0 ? String.valueOf(m.year) : "";
+            if (m.rating != null && !m.rating.isEmpty()) sub = sub.isEmpty() ? m.rating : sub + "  \u00b7  " + m.rating;
+            i.putExtra("sub", sub);
+            startActivity(i);
+        } else {
+            play(o);
+        }
+    }
+
     private void play(Object o) {
         Intent i;
         if (o instanceof XtreamClient.Channel) {
@@ -507,10 +500,12 @@ public class ChannelsActivity extends Activity {
     /** The remote's MENU key: the only way to search or see the account from inside a section. */
     private void showRemoteMenu() {
         new AlertDialog.Builder(this)
-                .setItems(new CharSequence[]{getString(R.string.search_section), getString(R.string.account)},
+                .setItems(new CharSequence[]{getString(R.string.search_section),
+                                getString(R.string.downloads), getString(R.string.account)},
                         new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int which) {
                                 if (which == 0) enterSearch();
+                                else if (which == 1) startActivity(new Intent(ChannelsActivity.this, DownloadsActivity.class));
                                 else showSettings();
                             }
                         })
@@ -529,15 +524,6 @@ public class ChannelsActivity extends Activity {
                         + "\n\n" + getString(R.string.version) + " " + ver)
                 .setPositiveButton(R.string.close, null)
                 .show();
-    }
-
-    private void hideWarn() {
-        if (warnLine == null || warnLine.getVisibility() != View.VISIBLE) return;
-        warnLine.animate().alpha(0f).setDuration(400).withEndAction(new Runnable() {
-            public void run() {
-                warnLine.setVisibility(View.GONE);
-            }
-        }).start();
     }
 
     private void showLoading(String message) {

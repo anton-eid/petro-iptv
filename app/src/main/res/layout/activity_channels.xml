@@ -102,14 +102,6 @@
                     android:verticalSpacing="8dp" />
 
                 <TextView
-                    android:id="@+id/warnLine"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="#FF8A5A1E"
-                    android:textSize="10sp"
-                    android:visibility="gone" />
-
-                <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/hint_grid"

@@ -6,6 +6,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -51,6 +52,23 @@ public class DashboardActivity extends Activity {
 
         buildTiles();
         refreshAll();
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_MENU) {
+            new AlertDialog.Builder(this)
+                    .setItems(new CharSequence[]{getString(R.string.downloads), getString(R.string.account)},
+                            new DialogInterface.OnClickListener() {
+                                public void onClick(DialogInterface d, int which) {
+                                    if (which == 0) startActivity(new Intent(DashboardActivity.this, DownloadsActivity.class));
+                                    else showSettings();
+                                }
+                            })
+                    .show();
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
     }
 
     private void buildTiles() {
@@ -212,6 +230,11 @@ public class DashboardActivity extends Activity {
                 .setMessage(getString(R.string.signed_in_as) + "\n" + prefs.server() + "\n" + prefs.user()
                         + "\n\n" + getString(R.string.version) + " " + ver)
                 .setPositiveButton(R.string.close, null)
+                .setNeutralButton(R.string.downloads, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        startActivity(new Intent(DashboardActivity.this, DownloadsActivity.class));
+                    }
+                })
                 .show();
     }
 

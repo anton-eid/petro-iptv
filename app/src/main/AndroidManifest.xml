@@ -61,6 +61,12 @@
             android:exported="false" />
 
         <activity
+            android:name=".FilmDetailActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
+            android:exported="false"
+            android:screenOrientation="landscape" />
+
+        <activity
             android:name=".DownloadsActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
             android:screenOrientation="landscape"

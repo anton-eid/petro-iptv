@@ -4,4 +4,5 @@
     <dimen name="rail_width">168dp</dimen>
     <dimen name="form_width">420dp</dimen>
     <dimen name="tile_size">112dp</dimen>
+    <dimen name="detail_width">360dp</dimen>
 </resources>

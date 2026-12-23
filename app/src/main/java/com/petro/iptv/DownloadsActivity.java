@@ -80,7 +80,10 @@ public class DownloadsActivity extends Activity {
         items.clear();
         items.addAll(DownloadStore.get(this).all());
         adapter.notifyDataSetChanged();
-        space.setText(getString(R.string.free_space) + " " + DownloadItem.size(freeBytes()));
+        long used = 0;
+        for (DownloadItem d : items) if (d.state == DownloadItem.DONE) used += d.done;
+        space.setText(getString(R.string.free_space) + " " + DownloadItem.size(freeBytes())
+                + "  \u00b7  " + getString(R.string.downloads_take, DownloadItem.size(used)));
     }
 
     private long freeBytes() {
@@ -115,6 +118,25 @@ public class DownloadsActivity extends Activity {
                 refresh();
             }
         }
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
+        if (keyCode == android.view.KeyEvent.KEYCODE_MENU && !items.isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.downloads)
+                    .setMessage(R.string.delete_all)
+                    .setPositiveButton(R.string.delete, new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface dialog, int which) {
+                            DownloadStore.get(DownloadsActivity.this).removeAll();
+                            refresh();
+                        }
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
     }
 
     private void remove(final DownloadItem d) {
