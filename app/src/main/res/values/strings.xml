@@ -37,6 +37,8 @@
     <string name="favourite_remove">Remove from favourites</string>
     <string name="account_item">Account</string>
     <string name="tab_search">Search</string>
+    <string name="search_row">Search</string>
+    <string name="press_ok_to_type">Press OK to type.</string>
     <string name="search_hint">Search channels, films and series</string>
     <string name="search_min">Type at least two letters.</string>
     <string name="searching">Searching\u2026</string>

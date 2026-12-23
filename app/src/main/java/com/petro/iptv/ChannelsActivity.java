@@ -10,6 +10,7 @@ import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.KeyEvent;
+import android.view.inputmethod.InputMethodManager;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -40,7 +41,6 @@ public class ChannelsActivity extends Activity {
     private static final int SEC_LIVE = 0;
     private static final int SEC_MOVIES = 1;
     private static final int SEC_SERIES = 2;
-    private static final int SEC_SEARCH = 3;
     private static final int MAX_RESULTS = 120;
 
     /** One row in the search results. */
@@ -65,7 +65,7 @@ public class ChannelsActivity extends Activity {
     private Prefs prefs;
     private PosterLoader posters;
     private ListView catList, itemList;
-    private TextView catTitle, catCount, warnLine, tabLive, tabMovies, tabSeries, tabSearch, searchStatus;
+    private TextView catTitle, catCount, warnLine, tabLive, tabMovies, tabSeries, searchStatus;
     private View loadingBox, railBox, searchBox;
     private TextView loadingText;
     private EditText searchField;
@@ -81,6 +81,9 @@ public class ChannelsActivity extends Activity {
     private int loadToken;
 
     private int searchToken;
+    private boolean searchActive;
+    private final String[] lastCatId = new String[3];
+    private final int[] lastItemPos = new int[3];
     private String query = "";
     private List<Object> stashed;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -114,7 +117,6 @@ public class ChannelsActivity extends Activity {
         tabLive = (TextView) findViewById(R.id.tabLive);
         tabMovies = (TextView) findViewById(R.id.tabMovies);
         tabSeries = (TextView) findViewById(R.id.tabSeries);
-        tabSearch = (TextView) findViewById(R.id.tabSearch);
 
         if (prefs.server().toLowerCase(Locale.US).startsWith("http://")) {
             warnLine.setText(R.string.http_warn);
@@ -159,16 +161,13 @@ public class ChannelsActivity extends Activity {
         tabSeries.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { setSection(SEC_SERIES); }
         });
-        tabSearch.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { setSection(SEC_SEARCH); }
-        });
-
         searchField.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
 
             public void onTextChanged(CharSequence s, int a, int b, int c) { }
 
             public void afterTextChanged(Editable s) {
+                if (!searchActive) return;
                 ui.removeCallbacks(runQuery);
                 query = s.toString().trim();
                 if (query.length() < 2) {
@@ -190,14 +189,13 @@ public class ChannelsActivity extends Activity {
     // ---- sections ----
 
     private void setSection(int s) {
-        if (section != SEC_SEARCH) stashed = new ArrayList<Object>(items);
+        if (section != s) rememberPosition();
         cancelSearch();
         ui.removeCallbacks(runQuery);
         section = s;
         tabLive.setSelected(s == SEC_LIVE);
         tabMovies.setSelected(s == SEC_MOVIES);
         tabSeries.setSelected(s == SEC_SERIES);
-        tabSearch.setSelected(s == SEC_SEARCH);
         cats.clear();
         items.clear();
         catAdapter.notifyDataSetChanged();
@@ -205,25 +203,39 @@ public class ChannelsActivity extends Activity {
         posters.clear();
         currentCat = null;
         catCount.setText("");
-
-        if (s == SEC_SEARCH) {
-            railBox.setVisibility(View.GONE);
-            searchBox.setVisibility(View.VISIBLE);
-            catTitle.setVisibility(View.GONE);
-            catCount.setVisibility(View.GONE);
-            searchField.setText("");
-            searchStatus.setText(R.string.search_min);
-            searchField.requestFocus();
-            return;
-        }
-
-        railBox.setVisibility(View.VISIBLE);
+        searchActive = false;
         searchBox.setVisibility(View.GONE);
         catTitle.setVisibility(View.VISIBLE);
         catCount.setVisibility(View.VISIBLE);
+        searchField.setText("");
         catTitle.setText(s == SEC_LIVE ? R.string.tab_live
                 : s == SEC_MOVIES ? R.string.tab_movies : R.string.tab_series);
         loadCategories();
+    }
+
+    private void rememberPosition() {
+        if (searchActive || section < 0 || section > 2) return;
+        lastCatId[section] = currentCat;
+        lastItemPos[section] = itemList.getSelectedItemPosition();
+    }
+
+    private int restorePosition() {
+        int base = section == SEC_LIVE ? 2 : 1;
+        String want = lastCatId[section];
+        if (want != null) {
+            if (FAV_ID.equals(want) && section == SEC_LIVE) return 1;
+            for (int i = 0; i < cats.size(); i++) {
+                if (cats.get(i).id.equals(want)) return base + i;
+            }
+        }
+        return cats.isEmpty() ? 0 : base;
+    }
+
+    private void restoreItemSelection() {
+        int p = (section >= 0 && section <= 2 && currentCat != null && currentCat.equals(lastCatId[section]))
+                ? lastItemPos[section] : 0;
+        if (p > 0 && p < items.size()) itemList.setSelection(p);
+        else itemList.setSelection(0);
     }
 
     private void loadCategories() {
@@ -236,12 +248,9 @@ public class ChannelsActivity extends Activity {
                 cats.clear();
                 cats.addAll(value);
                 catAdapter.notifyDataSetChanged();
-                if (cats.isEmpty()) {
-                    selectCategory(0);
-                } else {
-                    catList.setSelection(1);
-                    selectCategory(1);
-                }
+                int pos = restorePosition();
+                catList.setSelection(pos);
+                selectCategory(pos);
             }
 
             public void fail(String message) {
@@ -256,13 +265,20 @@ public class ChannelsActivity extends Activity {
     }
 
     private void selectCategory(int position) {
-        if (section == SEC_LIVE && position == 0) {
+        int base = section == SEC_LIVE ? 2 : 1;
+        if (position == 0) {
+            enterSearch();
+            return;
+        }
+        if (section == SEC_LIVE && position == 1) {
+            leaveSearch();
             showFavourites();
             itemList.requestFocus();
             return;
         }
-        int index = section == SEC_LIVE ? position - 1 : position;
+        int index = position - base;
         if (index < 0 || index >= cats.size()) return;
+        leaveSearch();
         XtreamClient.Category cat = cats.get(index);
         currentCat = cat.id;
         catTitle.setText(cat.name);
@@ -272,6 +288,39 @@ public class ChannelsActivity extends Activity {
         posters.clear();
         loadItems(cat);
         itemList.requestFocus();
+    }
+
+    private void enterSearch() {
+        searchActive = true;
+        cancelSearch();
+        items.clear();
+        rowAdapter.notifyDataSetChanged();
+        posters.clear();
+        catTitle.setVisibility(View.GONE);
+        catCount.setVisibility(View.GONE);
+        searchBox.setVisibility(View.VISIBLE);
+        searchField.setText("");
+        searchStatus.setText(R.string.press_ok_to_type);
+        searchField.requestFocus();
+        searchField.postDelayed(new Runnable() {
+            public void run() {
+                InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showSoftInput(searchField, InputMethodManager.SHOW_IMPLICIT);
+            }
+        }, 300);
+    }
+
+    private void leaveSearch() {
+        if (!searchActive) return;
+        searchActive = false;
+        cancelSearch();
+        ui.removeCallbacks(runQuery);
+        searchBox.setVisibility(View.GONE);
+        catTitle.setVisibility(View.VISIBLE);
+        catCount.setVisibility(View.VISIBLE);
+        searchField.setText("");
+        items.clear();
+        rowAdapter.notifyDataSetChanged();
     }
 
     private void loadItems(final XtreamClient.Category cat) {
@@ -286,7 +335,7 @@ public class ChannelsActivity extends Activity {
                             items.clear();
                             items.addAll(value);
                             rowAdapter.notifyDataSetChanged();
-                            itemList.setSelection(0);
+                            restoreItemSelection();
                             setCount(items.isEmpty() ? getString(R.string.empty_category)
                                     : items.size() + " " + getString(R.string.channels).toLowerCase(Locale.US));
                         }
@@ -306,7 +355,7 @@ public class ChannelsActivity extends Activity {
                             items.clear();
                             items.addAll(value);
                             rowAdapter.notifyDataSetChanged();
-                            itemList.setSelection(0);
+                            restoreItemSelection();
                             setCount(items.isEmpty() ? getString(R.string.nothing_here)
                                     : items.size() + " " + getString(R.string.tab_movies).toLowerCase(Locale.US));
                         }
@@ -326,7 +375,7 @@ public class ChannelsActivity extends Activity {
                             items.clear();
                             items.addAll(value);
                             rowAdapter.notifyDataSetChanged();
-                            itemList.setSelection(0);
+                            restoreItemSelection();
                             setCount(items.isEmpty() ? getString(R.string.nothing_here)
                                     : items.size() + " " + getString(R.string.tab_series).toLowerCase(Locale.US));
                         }
@@ -368,20 +417,22 @@ public class ChannelsActivity extends Activity {
         rowAdapter.notifyDataSetChanged();
         searchStatus.setText(R.string.searching);
         filterStashed();
-        searchLiveCats(token);
+        if (section == SEC_LIVE) searchLiveCats(token);
+        else if (section == SEC_MOVIES) searchVodCats(token);
+        else searchSeriesCats(token);
     }
 
     /** Whatever was already loaded is filtered first, so results appear immediately. */
     private void filterStashed() {
         if (stashed == null) return;
         for (Object o : stashed) {
-            if (o instanceof XtreamClient.Channel) {
+            if (section == SEC_LIVE && o instanceof XtreamClient.Channel) {
                 XtreamClient.Channel c = (XtreamClient.Channel) o;
                 addResult(new Result(SEC_LIVE, c.id, c.name, getString(R.string.label_channel), null, null));
-            } else if (o instanceof XtreamClient.VodItem) {
+            } else if (section == SEC_MOVIES && o instanceof XtreamClient.VodItem) {
                 XtreamClient.VodItem v = (XtreamClient.VodItem) o;
                 addResult(new Result(SEC_MOVIES, v.id, v.name, getString(R.string.label_movie), v.ext, v.poster));
-            } else if (o instanceof XtreamClient.SeriesItem) {
+            } else if (section == SEC_SERIES && o instanceof XtreamClient.SeriesItem) {
                 XtreamClient.SeriesItem s = (XtreamClient.SeriesItem) o;
                 addResult(new Result(SEC_SERIES, s.id, s.name, getString(R.string.label_series), null, s.cover));
             }
@@ -409,7 +460,7 @@ public class ChannelsActivity extends Activity {
                     }
 
                     public void fail(String message) {
-                        searchVodCats(token);
+                        finishSearch(token);
                     }
                 });
     }
@@ -417,7 +468,7 @@ public class ChannelsActivity extends Activity {
     private void searchLiveItems(final int token, final List<XtreamClient.Category> catsOf, final int index) {
         if (token != searchToken || isFinishing()) return;
         if (index >= catsOf.size()) {
-            searchVodCats(token);
+            finishSearch(token);
             return;
         }
         searchStatus.setText(getString(R.string.searching) + "  "
@@ -456,7 +507,7 @@ public class ChannelsActivity extends Activity {
     private void searchVodItems(final int token, final List<XtreamClient.Category> catsOf, final int index) {
         if (token != searchToken || isFinishing()) return;
         if (index >= catsOf.size()) {
-            searchSeriesCats(token);
+            finishSearch(token);
             return;
         }
         searchStatus.setText(getString(R.string.searching) + "  "
@@ -606,6 +657,11 @@ public class ChannelsActivity extends Activity {
             showMenu();
             return true;
         }
+        if (keyCode == KeyEvent.KEYCODE_BACK && searchActive) {
+            leaveSearch();
+            catList.requestFocus();
+            return true;
+        }
         return super.onKeyDown(keyCode, event);
     }
 
@@ -670,7 +726,7 @@ public class ChannelsActivity extends Activity {
     // ---- adapters ----
 
     private final class CategoryAdapter extends BaseAdapter {
-        public int getCount() { return cats.size() + (section == SEC_LIVE ? 1 : 0); }
+        public int getCount() { return cats.size() + (section == SEC_LIVE ? 2 : 1); }
 
         public Object getItem(int position) { return position; }
 
@@ -680,8 +736,10 @@ public class ChannelsActivity extends Activity {
             TextView v = (TextView) (convertView == null
                     ? LayoutInflater.from(ChannelsActivity.this).inflate(R.layout.item_category, parent, false)
                     : convertView);
-            if (section == SEC_LIVE && position == 0) v.setText(R.string.favourites);
-            else v.setText(cats.get(section == SEC_LIVE ? position - 1 : position).name);
+            int base = section == SEC_LIVE ? 2 : 1;
+            if (position == 0) v.setText(R.string.search_row);
+            else if (section == SEC_LIVE && position == 1) v.setText(R.string.favourites);
+            else v.setText(cats.get(position - base).name);
             return v;
         }
     }
