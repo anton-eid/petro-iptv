@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
@@ -17,7 +18,8 @@ public class FilmDetailActivity extends Activity {
 
     private String kind, name, ext, poster;
     private int id;
-    private TextView title, meta, status;
+    private TextView title, meta, status, plot;
+    private LinearLayout rows;
     private ProgressBar bar;
     private Button playBtn, dlBtn;
     private PosterLoader posters;
@@ -42,6 +44,8 @@ public class FilmDetailActivity extends Activity {
         String sub = getIntent().getStringExtra("sub");
 
         title = (TextView) findViewById(R.id.detailTitle);
+        plot = (TextView) findViewById(R.id.detailPlot);
+        rows = (LinearLayout) findViewById(R.id.detailRows);
         meta = (TextView) findViewById(R.id.detailMeta);
         status = (TextView) findViewById(R.id.detailStatus);
         bar = (ProgressBar) findViewById(R.id.detailBar);
@@ -62,6 +66,102 @@ public class FilmDetailActivity extends Activity {
             public void onClick(View v) { download(); }
         });
         refresh();
+        showDetails(collectFromIntent());
+        if ("movie".equals(kind)) loadDetails();
+    }
+
+    /** The fields the caller already knows, for an episode whose details come from its series. */
+    private XtreamClient.Details collectFromIntent() {
+        XtreamClient.Details d = new XtreamClient.Details();
+        d.plot = safe("plot");
+        d.cast = safe("cast");
+        d.director = safe("director");
+        d.genre = safe("genre");
+        d.country = safe("country");
+        d.duration = safe("duration");
+        d.rating = safe("rating");
+        d.released = safe("released");
+        return d;
+    }
+
+    private String safe(String key) {
+        String v = getIntent().getStringExtra(key);
+        return v == null ? "" : v;
+    }
+
+    private void loadDetails() {
+        Prefs p = new Prefs(this);
+        XtreamClient.vodDetails(p.server(), p.user(), p.pass(), id, new XtreamClient.Cb<XtreamClient.Details>() {
+            public void ok(XtreamClient.Details value) {
+                if (isFinishing() || value == null) return;
+                showDetails(value);
+            }
+
+            public void fail(String message) {
+                // Details are a bonus: the screen still plays and downloads without them.
+            }
+        });
+    }
+
+    /** Only the fields the panel actually filled in; nothing empty is printed. */
+    private void showDetails(XtreamClient.Details d) {
+        rows.removeAllViews();
+        // Language first: what the panel says, else what the stream itself showed last time.
+        Prefs p = new Prefs(this);
+        String[] seen = p.savedTracks(kind + "-" + id);
+        String audio = !d.audio.isEmpty() ? d.audio : seen[0];
+        String subs = !d.subs.isEmpty() ? d.subs : seen[1];
+        if (audio.isEmpty()) audio = getString(R.string.languages_in_player);
+        addRow(R.string.field_audio, audio);
+        if (!subs.isEmpty()) addRow(R.string.field_subs, subs);
+        addRow(R.string.field_genre, d.genre);
+        addRow(R.string.field_year, d.released);
+        addRow(R.string.field_country, d.country);
+        addRow(R.string.field_duration, prettyDuration(d.duration));
+        addRow(R.string.field_rating, d.rating);
+        addRow(R.string.field_director, d.director);
+        addRow(R.string.field_cast, d.cast);
+        if (d.plot == null || d.plot.trim().isEmpty()) {
+            plot.setVisibility(View.GONE);
+        } else {
+            plot.setText(d.plot.trim());
+            plot.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void addRow(int labelRes, String value) {
+        if (value == null) return;
+        String v = value.trim();
+        if (v.isEmpty() || "null".equalsIgnoreCase(v) || "0".equals(v)) return;
+        TextView t = new TextView(this);
+        t.setTextSize(12);
+        t.setTextColor(0xFF3C4753);
+        t.setPadding(0, Tiles.dp(this, 2), 0, Tiles.dp(this, 2));
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+        String label = getString(labelRes);
+        sb.append(label).append("  ");
+        sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF8A5A1E), 0, label.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.append(v);
+        t.setText(sb);
+        rows.addView(t);
+    }
+
+    /** Some panels send seconds, some send 01:45:00; show both as h:mm. */
+    private String prettyDuration(String raw) {
+        if (raw == null) return "";
+        String v = raw.trim();
+        if (v.isEmpty()) return "";
+        if (v.matches("\\d+")) {
+            try {
+                long secs = Long.parseLong(v);
+                if (secs <= 0) return "";
+                return (secs / 3600) + "h " + ((secs % 3600) / 60) + "m";
+            } catch (NumberFormatException e) {
+                return v;
+            }
+        }
+        return v;
     }
 
     @Override

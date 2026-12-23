@@ -217,6 +217,81 @@ final class XtreamClient {
         }, "petro-login").start();
     }
 
+
+    // ---- full details from the panel's own info call ----
+
+    static final class Details {
+        String plot = "", cast = "", director = "", genre = "", country = "",
+                duration = "", rating = "", released = "", poster = "",
+                audio = "", subs = "";
+
+        boolean isEmpty() {
+            return plot.isEmpty() && cast.isEmpty() && director.isEmpty() && genre.isEmpty()
+                    && country.isEmpty() && duration.isEmpty() && rating.isEmpty() && released.isEmpty();
+        }
+    }
+
+    static final class SeriesData {
+        final List<Season> seasons;
+        final Details details;
+
+        SeriesData(List<Season> seasons, Details details) {
+            this.seasons = seasons;
+            this.details = details;
+        }
+    }
+
+    private static String firstOf(JSONObject o, String... keys) {
+        for (String k : keys) {
+            String v = o.optString(k, "").trim();
+            if (v.isEmpty() || "null".equalsIgnoreCase(v) || "0".equals(v) || "0.0".equals(v)) continue;
+            return v;
+        }
+        return "";
+    }
+
+    private static Details parseDetails(JSONObject info) {
+        Details d = new Details();
+        if (info == null) return d;
+        d.plot = firstOf(info, "plot", "description", "overview");
+        d.cast = firstOf(info, "cast", "actors");
+        d.director = firstOf(info, "director");
+        d.genre = firstOf(info, "genre");
+        d.country = firstOf(info, "country");
+        d.duration = firstOf(info, "duration", "episode_run_time");
+        d.rating = firstOf(info, "rating", "rating_5based");
+        d.released = firstOf(info, "releasedate", "releaseDate", "release_date", "year");
+        d.poster = firstOf(info, "movie_image", "cover_big", "cover");
+        d.audio = firstOf(info, "audio", "audio_language", "languages");
+        d.subs = firstOf(info, "subtitles", "subtitle", "subtitle_language");
+        return d;
+    }
+
+    /** Everything the panel knows about one film. */
+    static void vodDetails(final String base, final String user, final String pass, final int id,
+                           final Cb<Details> cb) {
+        async("petro-vodinfo", new Work<Details>() {
+            public Details run() throws Exception {
+                JSONObject o = new JSONObject(Http.get(api(base, user, pass)
+                        + "&action=get_vod_info&vod_id=" + id));
+                return parseDetails(o.optJSONObject("info"));
+            }
+        }, cb);
+    }
+
+    /** One series: its seasons and episodes, plus everything the panel knows about it. */
+    static void seriesData(final String base, final String user, final String pass, final int seriesId,
+                           final Cb<SeriesData> cb) {
+        async("petro-serdata", new Work<SeriesData>() {
+            public SeriesData run() throws Exception {
+                String body = Http.get(api(base, user, pass)
+                        + "&action=get_series_info&series_id=" + seriesId);
+                JSONObject o = new JSONObject(body);
+                return new SeriesData(parseSeriesInfo(body), parseDetails(o.optJSONObject("info")));
+            }
+        }, cb);
+    }
+
     // ---- live ----
 
     static void liveCategories(final String base, final String user, final String pass, final Cb<List<Category>> cb) {

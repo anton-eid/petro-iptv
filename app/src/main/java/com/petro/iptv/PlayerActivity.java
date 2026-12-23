@@ -19,6 +19,9 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.TrackGroup;
 import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
@@ -55,6 +58,7 @@ public class PlayerActivity extends Activity {
     // A live stream that goes quiet gets nudged back before it is called a failure.
     private long stalledSince;
     private int reconnects;
+    private boolean choiceApplied;
 
     private final Runnable stallWatch = new Runnable() {
         public void run() {
@@ -182,6 +186,12 @@ public class PlayerActivity extends Activity {
             }
 
             @Override
+            public void onTracksChanged(Tracks tracks) {
+                rememberTracks(tracks);
+                applyRememberedChoice(tracks);
+            }
+
+            @Override
             public void onPlaybackStateChanged(int state) {
                 if (state == Player.STATE_READY) {
                     chStatus.setText("");
@@ -212,6 +222,129 @@ public class PlayerActivity extends Activity {
         ui.postDelayed(stallWatch, 3000);
         ui.removeCallbacks(delayTick);
         ui.postDelayed(delayTick, 1200);
+    }
+
+    private String streamKey() {
+        return getIntent().getStringExtra("kind") + "-" + getIntent().getIntExtra("id", 0);
+    }
+
+    /** The languages the stream really carries, kept so the film screen can show them too. */
+    private void rememberTracks(Tracks tracks) {
+        StringBuilder audio = new StringBuilder();
+        StringBuilder subs = new StringBuilder();
+        for (Tracks.Group g : tracks.getGroups()) {
+            for (int i = 0; i < g.length; i++) {
+                androidx.media3.common.Format f = g.getTrackFormat(i);
+                if (g.getType() == C.TRACK_TYPE_AUDIO) {
+                    if (audio.length() > 0) audio.append(", ");
+                    audio.append(languageOf(f));
+                } else if (g.getType() == C.TRACK_TYPE_TEXT) {
+                    if (subs.length() > 0) subs.append(", ");
+                    subs.append(languageOf(f));
+                }
+            }
+        }
+        new Prefs(this).saveTracks(streamKey(), audio.toString(), subs.toString());
+    }
+
+    private String languageOf(androidx.media3.common.Format f) {
+        String lang = f.language;
+        if (lang != null && !lang.isEmpty() && !"und".equals(lang)) {
+            java.util.Locale l = new java.util.Locale(lang);
+            String name = l.getDisplayLanguage(java.util.Locale.ENGLISH);
+            if (name != null && !name.isEmpty() && !name.equals(lang)) return name;
+            return lang;
+        }
+        if (f.label != null && !f.label.isEmpty()) return f.label;
+        return "Track";
+    }
+
+    private void applyRememberedChoice(Tracks tracks) {
+        if (choiceApplied) return;
+        Prefs p = new Prefs(this);
+        String wantAudio = p.audioPref();
+        String wantSub = p.subPref();
+        if (wantAudio.isEmpty() && wantSub.isEmpty()) return;
+        choiceApplied = true;
+        androidx.media3.common.TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon();
+        if (!wantAudio.isEmpty()) {
+            TrackSelectionOverride o = findOverride(tracks, C.TRACK_TYPE_AUDIO, wantAudio);
+            if (o != null) b.setOverrideForType(o);
+        }
+        if ("off".equals(wantSub)) {
+            b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
+        } else if (!wantSub.isEmpty()) {
+            TrackSelectionOverride o = findOverride(tracks, C.TRACK_TYPE_TEXT, wantSub);
+            if (o != null) {
+                b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
+                b.setOverrideForType(o);
+            }
+        }
+        player.setTrackSelectionParameters(b.build());
+    }
+
+    private TrackSelectionOverride findOverride(Tracks tracks, int type, String want) {
+        for (Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != type) continue;
+            for (int i = 0; i < g.length; i++) {
+                if (languageOf(g.getTrackFormat(i)).equalsIgnoreCase(want)) {
+                    return new TrackSelectionOverride(g.getMediaTrackGroup(), i);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Lets him pick the audio or the subtitle track, and remembers it for next time. */
+    private void chooseTrack(final int type) {
+        if (player == null) return;
+        final java.util.List<String> names = new java.util.ArrayList<String>();
+        final java.util.List<Tracks.Group> groups = new java.util.ArrayList<Tracks.Group>();
+        final java.util.List<Integer> indexes = new java.util.ArrayList<Integer>();
+        if (type == C.TRACK_TYPE_TEXT) {
+            names.add(getString(R.string.subtitles_off));
+            groups.add(null);
+            indexes.add(-1);
+        }
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            if (g.getType() != type) continue;
+            for (int i = 0; i < g.length; i++) {
+                names.add(languageOf(g.getTrackFormat(i)));
+                groups.add(g);
+                indexes.add(i);
+            }
+        }
+        if (names.isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle(type == C.TRACK_TYPE_AUDIO ? R.string.audio : R.string.subtitles)
+                    .setMessage(R.string.one_track_only)
+                    .setPositiveButton(R.string.close, null)
+                    .show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(type == C.TRACK_TYPE_AUDIO ? R.string.audio : R.string.subtitles)
+                .setItems(names.toArray(new CharSequence[0]), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        Prefs p = new Prefs(PlayerActivity.this);
+                        androidx.media3.common.TrackSelectionParameters.Builder b =
+                                player.getTrackSelectionParameters().buildUpon();
+                        Tracks.Group g = groups.get(which);
+                        int idx = indexes.get(which);
+                        if (g == null) {
+                            b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
+                            p.setSubPref("off");
+                        } else {
+                            b.setTrackTypeDisabled(type, false);
+                            b.setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), idx));
+                            String name = languageOf(g.getTrackFormat(idx));
+                            if (type == C.TRACK_TYPE_AUDIO) p.setAudioPref(name);
+                            else p.setSubPref(name);
+                        }
+                        player.setTrackSelectionParameters(b.build());
+                    }
+                })
+                .show();
     }
 
     private boolean isLive() {
@@ -321,9 +454,12 @@ public class PlayerActivity extends Activity {
             if ("movie".equals(kind) || "episode".equals(kind)) {
                 new AlertDialog.Builder(this)
                         .setTitle(title)
-                        .setItems(new CharSequence[]{getString(R.string.download)},
+                        .setItems(new CharSequence[]{getString(R.string.audio),
+                                        getString(R.string.subtitles), getString(R.string.download)},
                                 new DialogInterface.OnClickListener() {
                                     public void onClick(DialogInterface d, int which) {
+                                        if (which == 0) { chooseTrack(C.TRACK_TYPE_AUDIO); return; }
+                                        if (which == 1) { chooseTrack(C.TRACK_TYPE_TEXT); return; }
                                         DownloadItem item = new DownloadItem();
                                         item.kind = kind;
                                         item.streamId = getIntent().getIntExtra("id", 0);

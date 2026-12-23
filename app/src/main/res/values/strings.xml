@@ -85,4 +85,18 @@
     <string name="delete_all">Delete all downloads</string>
     <string name="downloads_take">downloads take %1$s</string>
     <string name="live_no_download">Live channels cannot be downloaded. Only films and episodes can be saved.</string>
+    <string name="field_genre">Genre</string>
+    <string name="field_year">Year</string>
+    <string name="field_country">Country</string>
+    <string name="field_duration">Length</string>
+    <string name="field_rating">Rating</string>
+    <string name="field_director">Director</string>
+    <string name="field_cast">Cast</string>
+    <string name="audio">Audio track</string>
+    <string name="subtitles">Subtitles</string>
+    <string name="subtitles_off">Subtitles off</string>
+    <string name="one_track_only">This title carries only one track of that kind.</string>
+    <string name="field_audio">Audio</string>
+    <string name="field_subs">Subtitles</string>
+    <string name="languages_in_player">Choose in the player while it plays</string>
 </resources>

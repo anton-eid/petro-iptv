@@ -26,6 +26,23 @@ final class Prefs {
 
     String pass() { return sp.getString("pass", ""); }
 
+    String audioPref() { return sp.getString("audioPref", ""); }
+
+    void setAudioPref(String v) { sp.edit().putString("audioPref", v == null ? "" : v).apply(); }
+
+    String subPref() { return sp.getString("subPref", ""); }
+
+    void setSubPref(String v) { sp.edit().putString("subPref", v == null ? "" : v).apply(); }
+
+    void saveTracks(String key, String audio, String subs) {
+        sp.edit().putString("trk-a-" + key, audio == null ? "" : audio)
+                .putString("trk-s-" + key, subs == null ? "" : subs).apply();
+    }
+
+    String[] savedTracks(String key) {
+        return new String[]{sp.getString("trk-a-" + key, ""), sp.getString("trk-s-" + key, "")};
+    }
+
     boolean httpWarnSeen() { return sp.getBoolean("httpWarnSeen", false); }
 
     void markHttpWarnSeen() { sp.edit().putBoolean("httpWarnSeen", true).apply(); }

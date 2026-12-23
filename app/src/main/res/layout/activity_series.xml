@@ -27,6 +27,26 @@
                 android:textColor="@color/text_dim"
                 android:textSize="11sp" />
 
+            <TextView
+                android:id="@+id/seriesMeta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:textColor="@color/text_dim"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/seriesPlot"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
+                android:lineSpacingExtra="2dp"
+                android:maxLines="3"
+                android:textColor="@color/text"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
             <ListView
                 android:id="@+id/seasonList"
                 android:layout_width="match_parent"

@@ -25,7 +25,8 @@ public class SeriesActivity extends Activity {
 
     private Prefs prefs;
     private ListView seasonList, episodeList;
-    private TextView seriesTitle, episodeCount;
+    private TextView seriesTitle, episodeCount, seriesMeta, seriesPlot;
+    private XtreamClient.Details details = new XtreamClient.Details();
     private View loadingBox;
 
     private final List<XtreamClient.Season> seasons = new ArrayList<XtreamClient.Season>();
@@ -48,6 +49,8 @@ public class SeriesActivity extends Activity {
         String name = getIntent().getStringExtra("name");
         seriesTitle = (TextView) findViewById(R.id.seriesTitle);
         episodeCount = (TextView) findViewById(R.id.episodeCount);
+        seriesMeta = (TextView) findViewById(R.id.seriesMeta);
+        seriesPlot = (TextView) findViewById(R.id.seriesPlot);
         seasonList = (ListView) findViewById(R.id.seasonList);
         episodeList = (ListView) findViewById(R.id.episodeList);
         loadingBox = findViewById(R.id.loadingBox);
@@ -75,13 +78,15 @@ public class SeriesActivity extends Activity {
             return;
         }
         loadingBox.setVisibility(View.VISIBLE);
-        XtreamClient.seriesInfo(prefs.server(), prefs.user(), prefs.pass(), seriesId,
-                new XtreamClient.Cb<List<XtreamClient.Season>>() {
-                    public void ok(List<XtreamClient.Season> value) {
-                        if (isFinishing()) return;
+        XtreamClient.seriesData(prefs.server(), prefs.user(), prefs.pass(), seriesId,
+                new XtreamClient.Cb<XtreamClient.SeriesData>() {
+                    public void ok(XtreamClient.SeriesData data) {
+                        if (isFinishing() || data == null) return;
                         loadingBox.setVisibility(View.GONE);
+                        details = data.details;
+                        showDetails();
                         seasons.clear();
-                        seasons.addAll(value);
+                        seasons.addAll(data.seasons);
                         seasonAdapter.notifyDataSetChanged();
                         if (seasons.isEmpty()) {
                             episodeCount.setText(R.string.no_episodes);
@@ -106,6 +111,31 @@ public class SeriesActivity extends Activity {
                 });
     }
 
+    /** Genre, year and the plot, but only the parts the panel filled in. */
+    private void showDetails() {
+        StringBuilder meta = new StringBuilder();
+        append(meta, details.genre);
+        append(meta, details.released);
+        append(meta, details.country);
+        append(meta, details.duration);
+        append(meta, details.rating);
+        seriesMeta.setText(meta.toString());
+        if (details.plot == null || details.plot.trim().isEmpty()) {
+            seriesPlot.setVisibility(View.GONE);
+        } else {
+            seriesPlot.setText(details.plot.trim());
+            seriesPlot.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void append(StringBuilder b, String value) {
+        if (value == null) return;
+        String v = value.trim();
+        if (v.isEmpty() || "null".equalsIgnoreCase(v) || "0".equals(v)) return;
+        if (b.length() > 0) b.append("  \u00b7  ");
+        b.append(v);
+    }
+
     private void showSeason(int index) {
         if (index < 0 || index >= seasons.size()) return;
         XtreamClient.Season s = seasons.get(index);
@@ -124,6 +154,14 @@ public class SeriesActivity extends Activity {
         i.putExtra("name", e.title);
         i.putExtra("ext", e.ext);
         i.putExtra("sub", getIntent().getStringExtra("name"));
+        i.putExtra("plot", details.plot);
+        i.putExtra("cast", details.cast);
+        i.putExtra("director", details.director);
+        i.putExtra("genre", details.genre);
+        i.putExtra("country", details.country);
+        i.putExtra("duration", details.duration);
+        i.putExtra("rating", details.rating);
+        i.putExtra("released", details.released);
         startActivity(i);
     }
 
