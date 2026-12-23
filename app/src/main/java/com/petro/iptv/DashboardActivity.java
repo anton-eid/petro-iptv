@@ -26,6 +26,7 @@ public class DashboardActivity extends Activity {
 
     private Prefs prefs;
     private LinearLayout tileRow;
+    private int tilePx;
     private TextView dashInfo;
     private View loadingBox;
 
@@ -43,6 +44,7 @@ public class DashboardActivity extends Activity {
         }
         setContentView(R.layout.activity_dashboard);
         tileRow = (LinearLayout) findViewById(R.id.tileRow);
+        tilePx = getResources().getDimensionPixelSize(R.dimen.tile_size);
         dashInfo = (TextView) findViewById(R.id.dashInfo);
         loadingBox = findViewById(R.id.loadingBox);
         dashInfo.setText(getString(R.string.profile) + ": " + prefs.user() + "  \u00b7  " + prefs.server());
@@ -72,7 +74,7 @@ public class DashboardActivity extends Activity {
 
         FrameLayout tile = new FrameLayout(this);
         LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(
-                Tiles.dp(this, 150), Tiles.dp(this, 150));
+                tilePx, tilePx);
         tile.setLayoutParams(tileLp);
         tile.setBackground(Tiles.rounded(this, 0xCC101A24, 0x40FFFFFF, 1, 10));
         tile.setFocusable(true);
@@ -129,7 +131,7 @@ public class DashboardActivity extends Activity {
             refresh.setTextColor(0xFFF2A33C);
             refresh.setGravity(Gravity.CENTER_HORIZONTAL);
             LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
-                    Tiles.dp(this, 150), LinearLayout.LayoutParams.WRAP_CONTENT);
+                    tilePx, LinearLayout.LayoutParams.WRAP_CONTENT);
             rLp.topMargin = Tiles.dp(this, 4);
             refresh.setLayoutParams(rLp);
             refresh.setFocusable(true);
@@ -155,7 +157,7 @@ public class DashboardActivity extends Activity {
             count.setGravity(Gravity.CENTER_HORIZONTAL);
             count.setText("\u2014");
             LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
-                    Tiles.dp(this, 150), LinearLayout.LayoutParams.WRAP_CONTENT);
+                    tilePx, LinearLayout.LayoutParams.WRAP_CONTENT);
             cLp.topMargin = Tiles.dp(this, 3);
             count.setLayoutParams(cLp);
             column.addView(count);

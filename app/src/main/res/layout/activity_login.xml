@@ -31,7 +31,7 @@
             android:textSize="15sp" />
 
         <LinearLayout
-            android:layout_width="560dp"
+            android:layout_width="@dimen/form_width"
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
             android:orientation="vertical">

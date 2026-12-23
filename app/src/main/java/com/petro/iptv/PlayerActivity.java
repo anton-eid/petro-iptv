@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -60,7 +61,8 @@ public class PlayerActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         playerView = (PlayerView) findViewById(R.id.playerView);
-        playerView.setUseController(false);
+        boolean touch = getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
+        playerView.setUseController(touch);
         playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
         chTitle = (TextView) findViewById(R.id.chTitle);
         chStatus = (TextView) findViewById(R.id.chStatus);

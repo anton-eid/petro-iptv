@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -118,6 +119,13 @@ public class ChannelsActivity extends Activity {
 
         grid.post(new Runnable() {
             public void run() { sizeGrid(); }
+        });
+
+        boolean touch = getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
+        View searchButton = findViewById(R.id.searchButton);
+        searchButton.setVisibility(touch ? View.VISIBLE : View.GONE);
+        searchButton.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { enterSearch(); }
         });
 
         catAdapter = new CatAdapter();
@@ -539,7 +547,7 @@ public class ChannelsActivity extends Activity {
         int avail = grid.getWidth() - grid.getPaddingLeft() - grid.getPaddingRight();
         if (avail <= 0) return;
         int unit = Tiles.dp(this, Tiles.TILE_W + 10);
-        int cols = Math.max(3, Math.min(9, avail / unit));
+        int cols = Math.max(2, Math.min(9, avail / unit));
         int cell = avail / cols;
         tileWpx = Math.max(Tiles.dp(this, 60), cell - Tiles.dp(this, 8));
         tileHpx = tileWpx * Tiles.TILE_H / Tiles.TILE_W;

@@ -11,7 +11,7 @@
 
         <ListView
             android:id="@+id/categoryList"
-            android:layout_width="320dp"
+            android:layout_width="@dimen/rail_width"
             android:layout_height="match_parent"
             android:background="@color/panel"
             android:divider="@null"
@@ -36,14 +36,36 @@
                 android:paddingRight="18dp"
                 android:paddingBottom="8dp">
 
-                <TextView
-                    android:id="@+id/sectionLabel"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:letterSpacing="0.14"
-                    android:textAllCaps="true"
-                    android:textColor="@color/accent_dim"
-                    android:textSize="10sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/sectionLabel"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:letterSpacing="0.14"
+                        android:textAllCaps="true"
+                        android:textColor="@color/accent_dim"
+                        android:textSize="10sp" />
+
+                    <TextView
+                        android:id="@+id/searchButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/field_bg"
+                        android:paddingLeft="12dp"
+                        android:paddingTop="6dp"
+                        android:paddingRight="12dp"
+                        android:paddingBottom="6dp"
+                        android:text="@string/search_row"
+                        android:textColor="@color/text"
+                        android:textSize="12sp"
+                        android:visibility="gone" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/catTitle"
