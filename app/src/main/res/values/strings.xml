@@ -65,4 +65,6 @@
     <string name="menu_hint">Your subscription, in one place</string>
     <string name="signed_in_as">Signed in</string>
     <string name="version">Version</string>
+    <string name="hint_grid">Arrows move \u00b7 OK watches \u00b7 MENU opens search and the account</string>
+    <string name="search_section">Search in this section</string>
 </resources>
