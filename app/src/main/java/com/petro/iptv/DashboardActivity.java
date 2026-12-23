@@ -7,6 +7,8 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -23,8 +25,8 @@ public class DashboardActivity extends Activity {
     private static final int SEC_SERIES = 2;
 
     private Prefs prefs;
-    private LinearLayout menuContainer;
-    private TextView dashTitle, dashInfo, dashHint;
+    private LinearLayout tileRow;
+    private TextView dashInfo;
     private View loadingBox;
 
     private final TextView[] counts = new TextView[3];
@@ -40,87 +42,125 @@ public class DashboardActivity extends Activity {
             return;
         }
         setContentView(R.layout.activity_dashboard);
-        menuContainer = (LinearLayout) findViewById(R.id.menuContainer);
-        dashTitle = (TextView) findViewById(R.id.dashTitle);
+        tileRow = (LinearLayout) findViewById(R.id.tileRow);
         dashInfo = (TextView) findViewById(R.id.dashInfo);
-        dashHint = (TextView) findViewById(R.id.dashHint);
         loadingBox = findViewById(R.id.loadingBox);
-        dashHint.setText(R.string.menu_hint);
+        dashInfo.setText(getString(R.string.profile) + ": " + prefs.user() + "  \u00b7  " + prefs.server());
 
-        dashTitle.setText(R.string.dashboard);
-        dashInfo.setText(getString(R.string.profile) + ": " + prefs.user() + "\n" + prefs.server()
-                + "\n\n" + getString(R.string.choose_section));
-
-        buildMenu();
+        buildTiles();
         refreshAll();
     }
 
-    private void buildMenu() {
-        menuContainer.removeAllViews();
-        addSection(R.string.tab_live, SEC_LIVE);
-        addSection(R.string.tab_series, SEC_SERIES);
-        addSection(R.string.tab_movies, SEC_MOVIES);
-        addEntry(getString(R.string.settings), new View.OnClickListener() {
-            public void onClick(View v) { showSettings(); }
-        });
-        addEntry(getString(R.string.switch_profile), new View.OnClickListener() {
-            public void onClick(View v) { showProfiles(); }
-        });
+    private void buildTiles() {
+        tileRow.removeAllViews();
+        addTile(R.string.tab_live, R.drawable.ic_live, SEC_LIVE, true);
+        addTile(R.string.tab_series, R.drawable.ic_series, SEC_SERIES, true);
+        addTile(R.string.tab_movies, R.drawable.ic_movies, SEC_MOVIES, true);
+        addTile(R.string.settings, R.drawable.ic_settings, -1, false);
+        addTile(R.string.switch_profile, R.drawable.ic_profile, -2, false);
     }
 
-    private void addSection(int titleRes, final int section) {
-        addEntry(getString(titleRes), new View.OnClickListener() {
+    /** One column: square tile with its mark, the name under it, and Refresh if it is a section. */
+    private void addTile(int titleRes, int iconRes, final int section, boolean withRefresh) {
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        colLp.setMargins(Tiles.dp(this, 12), 0, Tiles.dp(this, 12), 0);
+        column.setLayoutParams(colLp);
+
+        FrameLayout tile = new FrameLayout(this);
+        LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(
+                Tiles.dp(this, 150), Tiles.dp(this, 150));
+        tile.setLayoutParams(tileLp);
+        tile.setBackground(Tiles.rounded(this, 0xFF16191F, 0xFF3A3F48, 1, 10));
+        tile.setFocusable(true);
+        tile.setClickable(true);
+
+        ImageView icon = new ImageView(this);
+        FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(
+                Tiles.dp(this, 58), Tiles.dp(this, 58), Gravity.CENTER);
+        icon.setLayoutParams(iconLp);
+        icon.setImageResource(iconRes);
+        tile.addView(icon);
+
+        tile.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                Intent i = new Intent(DashboardActivity.this, ChannelsActivity.class);
-                i.putExtra("section", section);
-                startActivity(i);
+                if (section >= 0) {
+                    Intent i = new Intent(DashboardActivity.this, ChannelsActivity.class);
+                    i.putExtra("section", section);
+                    startActivity(i);
+                } else if (section == -1) {
+                    showSettings();
+                } else {
+                    showProfiles();
+                }
             }
         });
-
-        TextView count = new TextView(this);
-        count.setTextColor(0xFF98A1AC);
-        count.setTextSize(11);
-        count.setPadding(Tiles.dp(this, 12), 0, Tiles.dp(this, 12), Tiles.dp(this, 2));
-        count.setText("\u2014");
-        menuContainer.addView(count);
-        counts[section] = count;
-
-        final TextView refresh = new TextView(this);
-        refresh.setText(R.string.refresh);
-        refresh.setTextSize(14);
-        refresh.setTextColor(0xFFF2A33C);
-        refresh.setPadding(Tiles.dp(this, 24), Tiles.dp(this, 6), Tiles.dp(this, 12), Tiles.dp(this, 8));
-        refresh.setFocusable(true);
-        refresh.setClickable(true);
-        refresh.setBackgroundResource(R.drawable.menu_bg);
-        refresh.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { refreshSection(section); }
-        });
-        refresh.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+        tile.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             public void onFocusChange(View v, boolean hasFocus) {
-                v.setBackgroundResource(R.drawable.menu_bg);
-                v.setSelected(hasFocus);
+                v.animate().scaleX(hasFocus ? 1.04f : 1f).scaleY(hasFocus ? 1.04f : 1f).setDuration(120).start();
+                v.setBackground(Tiles.rounded(v.getContext(),
+                        hasFocus ? 0xFF2A2118 : 0xFF16191F,
+                        hasFocus ? 0xFFF2A33C : 0xFF3A3F48,
+                        hasFocus ? 2 : 1, 10));
             }
         });
-        menuContainer.addView(refresh);
-        refreshers[section] = refresh;
-    }
+        column.addView(tile);
 
-    private void addEntry(String text, View.OnClickListener click) {
-        TextView t = new TextView(this);
-        t.setText(text);
-        t.setTextSize(19);
-        t.setTextColor(getResources().getColorStateList(R.color.menu_text));
-        t.setPadding(Tiles.dp(this, 12), Tiles.dp(this, 9), Tiles.dp(this, 12), Tiles.dp(this, 9));
-        t.setBackgroundResource(R.drawable.menu_bg);
-        t.setFocusable(true);
-        t.setClickable(true);
-        t.setOnClickListener(click);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = Tiles.dp(this, 2);
-        t.setLayoutParams(lp);
-        menuContainer.addView(t);
+        TextView name = new TextView(this);
+        name.setText(titleRes);
+        name.setTextSize(14);
+        name.setTextColor(0xFFECEFF3);
+        name.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(
+                Tiles.dp(this, 150), LinearLayout.LayoutParams.WRAP_CONTENT);
+        nameLp.topMargin = Tiles.dp(this, 8);
+        name.setLayoutParams(nameLp);
+        column.addView(name);
+
+        if (withRefresh) {
+            final TextView refresh = new TextView(this);
+            refresh.setText(R.string.refresh);
+            refresh.setTextSize(12);
+            refresh.setTextColor(0xFFF2A33C);
+            refresh.setGravity(Gravity.CENTER_HORIZONTAL);
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                    Tiles.dp(this, 150), LinearLayout.LayoutParams.WRAP_CONTENT);
+            rLp.topMargin = Tiles.dp(this, 4);
+            refresh.setLayoutParams(rLp);
+            refresh.setFocusable(true);
+            refresh.setClickable(true);
+            refresh.setBackground(Tiles.rounded(this, 0, 0, 0, 6));
+            refresh.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { refreshSection(section); }
+            });
+            refresh.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                public void onFocusChange(View v, boolean hasFocus) {
+                    v.setBackground(Tiles.rounded(v.getContext(),
+                            hasFocus ? 0xFF2A2118 : 0,
+                            hasFocus ? 0xFFF2A33C : 0,
+                            hasFocus ? 2 : 0, 6));
+                }
+            });
+            column.addView(refresh);
+            refreshers[section] = refresh;
+
+            TextView count = new TextView(this);
+            count.setTextColor(0xFF98A1AC);
+            count.setTextSize(10);
+            count.setGravity(Gravity.CENTER_HORIZONTAL);
+            count.setText("\u2014");
+            LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+                    Tiles.dp(this, 150), LinearLayout.LayoutParams.WRAP_CONTENT);
+            cLp.topMargin = Tiles.dp(this, 3);
+            count.setLayoutParams(cLp);
+            column.addView(count);
+            counts[section] = count;
+        }
+
+        tileRow.addView(column);
     }
 
     private void refreshAll() {

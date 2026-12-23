@@ -53,6 +53,7 @@
     <string name="all_items">All</string>
     <string name="settings">Settings</string>
     <string name="dashboard">Dashboard</string>
+    <string name="welcome">Welcome to Petro</string>
     <string name="refresh">Refresh</string>
     <string name="refreshing">Refreshing\u2026</string>
     <string name="refreshed">Updated</string>
