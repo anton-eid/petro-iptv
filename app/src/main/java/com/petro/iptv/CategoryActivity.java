@@ -176,7 +176,7 @@ public class CategoryActivity extends Activity {
                 FrameLayout posterBox = new FrameLayout(CategoryActivity.this);
                 posterBox.setLayoutParams(new LinearLayout.LayoutParams(
                         Tiles.dp(CategoryActivity.this, Tiles.TILE_W), Tiles.dp(CategoryActivity.this, Tiles.TILE_H)));
-                posterBox.setBackground(Tiles.rounded(CategoryActivity.this, 0xFF13222C, 0xFF24404F, 1, 8));
+                posterBox.setBackground(Tiles.rounded(CategoryActivity.this, 0xFF1B1D22, 0xFF3A3F48, 1, 8));
                 poster = new ImageView(CategoryActivity.this);
                 poster.setLayoutParams(new FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -190,7 +190,7 @@ public class CategoryActivity extends Activity {
                 lp.topMargin = Tiles.dp(CategoryActivity.this, 4);
                 label.setLayoutParams(lp);
                 label.setTextSize(12);
-                label.setTextColor(0xFFB9C7D2);
+                label.setTextColor(0xFFC8CDD3);
                 label.setSingleLine(true);
                 label.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 label.setGravity(Gravity.CENTER_HORIZONTAL);

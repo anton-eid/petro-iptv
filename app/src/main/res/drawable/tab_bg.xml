@@ -9,7 +9,7 @@
     </item>
     <item android:state_focused="true">
         <shape android:shape="rectangle">
-            <solid android:color="#FF1B3A4B" />
+            <solid android:color="#FF2A2118" />
             <stroke android:width="2dp" android:color="@color/accent" />
             <corners android:radius="5dp" />
         </shape>

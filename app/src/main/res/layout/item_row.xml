@@ -14,7 +14,7 @@
         android:layout_width="52dp"
         android:layout_height="78dp"
         android:layout_marginRight="14dp"
-        android:background="#FF13222C"
+        android:background="#FF1B1D22"
         android:scaleType="centerCrop"
         android:visibility="gone" />
 

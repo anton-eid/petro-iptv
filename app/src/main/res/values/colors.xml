@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#FF000000</color>
-    <color name="panel">#FF141414</color>
-    <color name="accent">#FFE50914</color>
-    <color name="accent_dim">#FF6E0508</color>
-    <color name="text">#FFFFFFFF</color>
-    <color name="text_dim">#FFB3B3B3</color>
+    <color name="bg">#FF0E1014</color>
+    <color name="panel">#FF16191F</color>
+    <color name="accent">#FFF2A33C</color>
+    <color name="accent_dim">#FF8A5A1E</color>
+    <color name="text">#FFECEFF3</color>
+    <color name="text_dim">#FF98A1AC</color>
     <color name="black">#FF000000</color>
 </resources>
