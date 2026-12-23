@@ -112,7 +112,7 @@ public class SeriesActivity extends Activity {
         episodes.addAll(s.episodes);
         episodeAdapter.notifyDataSetChanged();
         episodeList.setSelection(0);
-        episodeCount.setText(s.name + "  \u00b7  " + episodes.size() + " " + getString(R.string.tab_series).toLowerCase());
+        episodeCount.setText(s.name + "  \u00b7  " + episodes.size() + " " + getString(R.string.episodes));
     }
 
     private void play(XtreamClient.Episode e) {

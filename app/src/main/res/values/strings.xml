@@ -29,6 +29,7 @@
     <string name="tab_movies">Movies</string>
     <string name="tab_series">Series</string>
     <string name="seasons">SEASONS</string>
+    <string name="episodes">episodes</string>
     <string name="hint_episodes">OK to watch  \u00b7  BACK to go back</string>
     <string name="nothing_here">Nothing in this section.</string>
     <string name="no_episodes">No episodes for this season.</string>

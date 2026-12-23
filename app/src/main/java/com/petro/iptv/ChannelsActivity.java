@@ -127,8 +127,6 @@ public class ChannelsActivity extends Activity {
         tabLive.setSelected(s == SEC_LIVE);
         tabMovies.setSelected(s == SEC_MOVIES);
         tabSeries.setSelected(s == SEC_SERIES);
-        railLabel.setText(s == SEC_LIVE ? R.string.categories
-                : s == SEC_MOVIES ? R.string.tab_movies : R.string.tab_series);
         cats.clear();
         items.clear();
         catAdapter.notifyDataSetChanged();
