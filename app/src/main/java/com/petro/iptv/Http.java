@@ -92,7 +92,9 @@ final class Http {
         if (t == null) return "Something went wrong.";
         if (t instanceof UnknownHostException) return "Server not found. Check the URL.";
         if (t instanceof SSLException) {
-            return "The secure (https) connection failed. Try the same address with http:// instead of https://.";
+            return "The secure (https) connection failed: the television does not trust this server's certificate, "
+                    + "and Android 5 has an old list of trusted certificates. Check the address with your provider "
+                    + "and type it exactly as they sent it.";
         }
         if (t instanceof SocketTimeoutException) return "The server took too long to answer. Check your internet and try again.";
         if (t instanceof ConnectException) return "Could not connect to the server. Check the URL and the port.";
