@@ -46,7 +46,7 @@ final class Tiles {
 
         FrameLayout posterBox = new FrameLayout(c);
         posterBox.setLayoutParams(new LinearLayout.LayoutParams(dp(c, TILE_W), dp(c, TILE_H)));
-        posterBox.setBackground(rounded(c, 0xFF1B1D22, 0xFF3A3F48, 1, 8));
+        posterBox.setBackground(rounded(c, 0xCC101A24, 0x40FFFFFF, 1, 8));
         ImageView poster = new ImageView(c);
         poster.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -61,7 +61,7 @@ final class Tiles {
         label.setLayoutParams(lp);
         label.setText(title);
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        label.setTextColor(0xFFC8CDD3);
+        label.setTextColor(0xFF101820);
         label.setSingleLine(true);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         label.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -92,7 +92,7 @@ final class Tiles {
         TextView heading = new TextView(c);
         heading.setText(title);
         heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        heading.setTextColor(0xFFECEFF3);
+        heading.setTextColor(0xFF101820);
         heading.setPadding(dp(c, 18), dp(c, 20), dp(c, 18), dp(c, 6));
         row.addView(heading);
         return row;
@@ -107,11 +107,11 @@ final class Tiles {
         lp.setMargins(dp(c, 6), dp(c, 4), dp(c, 6), dp(c, 4));
         box.setLayoutParams(lp);
         box.setFocusable(true);
-        box.setBackground(rounded(c, 0xFF1B1D22, 0xFF3A3F48, 1, 8));
+        box.setBackground(rounded(c, 0xCC101A24, 0x40FFFFFF, 1, 8));
         TextView label = new TextView(c);
         label.setText(text);
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        label.setTextColor(0xFFECEFF3);
+        label.setTextColor(0xFF101820);
         label.setPadding(dp(c, 16), 0, dp(c, 16), 0);
         box.addView(label);
         return box;
@@ -121,7 +121,7 @@ final class Tiles {
         if (v == null) return;
         v.animate().scaleX(focused ? 1.08f : 1f).scaleY(focused ? 1.08f : 1f).setDuration(120).start();
         v.setBackground(rounded(v.getContext(),
-                focused ? 0xFF2A2118 : Color.TRANSPARENT,
+                focused ? 0x40FFFFFF : Color.TRANSPARENT,
                 focused ? 0xFFF2A33C : Color.TRANSPARENT,
                 focused ? 2 : 0, 8));
     }

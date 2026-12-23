@@ -259,7 +259,7 @@ public class ChannelsActivity extends Activity {
 
         TextView hint = new TextView(this);
         hint.setText(R.string.hint_browse);
-        hint.setTextColor(0xFF98A1AC);
+        hint.setTextColor(0xFF3C4753);
         hint.setTextSize(12);
         hint.setPadding(Tiles.dp(this, 18), Tiles.dp(this, 10), Tiles.dp(this, 18), Tiles.dp(this, 12));
         rowsBox.addView(hint);
@@ -283,7 +283,7 @@ public class ChannelsActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, Tiles.dp(this, 112));
         lp.setMargins(Tiles.dp(this, 12), Tiles.dp(this, 10), Tiles.dp(this, 12), Tiles.dp(this, 6));
         hero.setLayoutParams(lp);
-        hero.setBackground(Tiles.rounded(this, 0xFF16191F, 0xFF3A3F48, 1, 10));
+        hero.setBackground(Tiles.rounded(this, 0xFF16191F, 0x40FFFFFF, 1, 10));
         hero.setFocusable(true);
         hero.setPadding(Tiles.dp(this, 14), Tiles.dp(this, 10), Tiles.dp(this, 14), Tiles.dp(this, 10));
 
@@ -292,7 +292,7 @@ public class ChannelsActivity extends Activity {
         artLp.setMargins(0, 0, Tiles.dp(this, 16), 0);
         art.setLayoutParams(artLp);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        art.setBackground(Tiles.rounded(this, 0xFF1B1D22, 0xFF3A3F48, 1, 8));
+        art.setBackground(Tiles.rounded(this, 0xCC101A24, 0x40FFFFFF, 1, 8));
         hero.addView(art);
 
         LinearLayout col = new LinearLayout(this);
@@ -305,12 +305,12 @@ public class ChannelsActivity extends Activity {
         col.addView(kicker);
         heroTitle = new TextView(this);
         heroTitle.setTextSize(21);
-        heroTitle.setTextColor(0xFFECEFF3);
+        heroTitle.setTextColor(0xFF101820);
         heroTitle.setSingleLine(true);
         heroTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         col.addView(heroTitle);
         heroSub = new TextView(this);
-        heroSub.setTextColor(0xFF98A1AC);
+        heroSub.setTextColor(0xFF3C4753);
         heroSub.setTextSize(13);
         heroSub.setSingleLine(true);
         col.addView(heroSub);
@@ -532,7 +532,7 @@ public class ChannelsActivity extends Activity {
                 Tiles.dp(this, Tiles.TILE_W + 8), Tiles.dp(this, Tiles.TILE_H + 26));
         lp.setMargins(Tiles.dp(this, 6), Tiles.dp(this, 4), Tiles.dp(this, 6), Tiles.dp(this, 4));
         box.setLayoutParams(lp);
-        box.setBackground(Tiles.rounded(this, 0xFF1B1D22, 0xFF3A3F48, 1, 8));
+        box.setBackground(Tiles.rounded(this, 0xCC101A24, 0x40FFFFFF, 1, 8));
         box.setFocusable(true);
 
         TextView big = new TextView(this);
@@ -545,7 +545,7 @@ public class ChannelsActivity extends Activity {
         TextView label = new TextView(this);
         label.setText(getString(R.string.all_items) + " " + total);
         label.setTextSize(12);
-        label.setTextColor(0xFFC8CDD3);
+        label.setTextColor(0xFF101820);
         label.setGravity(android.view.Gravity.CENTER);
         box.addView(label);
 

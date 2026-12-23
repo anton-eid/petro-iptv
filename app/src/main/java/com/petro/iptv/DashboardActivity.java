@@ -74,13 +74,14 @@ public class DashboardActivity extends Activity {
         LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(
                 Tiles.dp(this, 150), Tiles.dp(this, 150));
         tile.setLayoutParams(tileLp);
-        tile.setBackground(Tiles.rounded(this, 0xFF16191F, 0xFF3A3F48, 1, 10));
+        tile.setBackground(Tiles.rounded(this, 0xCC101A24, 0x40FFFFFF, 1, 10));
         tile.setFocusable(true);
         tile.setClickable(true);
 
         ImageView icon = new ImageView(this);
         FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(
-                Tiles.dp(this, 58), Tiles.dp(this, 58), Gravity.CENTER);
+                Tiles.dp(this, 54), Tiles.dp(this, 54), Gravity.CENTER);
+        iconLp.bottomMargin = Tiles.dp(this, 22);
         icon.setLayoutParams(iconLp);
         icon.setImageResource(iconRes);
         tile.addView(icon);
@@ -102,8 +103,8 @@ public class DashboardActivity extends Activity {
             public void onFocusChange(View v, boolean hasFocus) {
                 v.animate().scaleX(hasFocus ? 1.04f : 1f).scaleY(hasFocus ? 1.04f : 1f).setDuration(120).start();
                 v.setBackground(Tiles.rounded(v.getContext(),
-                        hasFocus ? 0xFF2A2118 : 0xFF16191F,
-                        hasFocus ? 0xFFF2A33C : 0xFF3A3F48,
+                        hasFocus ? 0x66FFFFFF : 0xCC101A24,
+                        hasFocus ? 0xFFF2A33C : 0x40FFFFFF,
                         hasFocus ? 2 : 1, 10));
             }
         });
@@ -114,11 +115,12 @@ public class DashboardActivity extends Activity {
         name.setTextSize(14);
         name.setTextColor(0xFFECEFF3);
         name.setGravity(Gravity.CENTER_HORIZONTAL);
-        LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(
-                Tiles.dp(this, 150), LinearLayout.LayoutParams.WRAP_CONTENT);
-        nameLp.topMargin = Tiles.dp(this, 8);
+        FrameLayout.LayoutParams nameLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        nameLp.bottomMargin = Tiles.dp(this, 12);
         name.setLayoutParams(nameLp);
-        column.addView(name);
+        tile.addView(name);
 
         if (withRefresh) {
             final TextView refresh = new TextView(this);
@@ -139,7 +141,7 @@ public class DashboardActivity extends Activity {
             refresh.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                 public void onFocusChange(View v, boolean hasFocus) {
                     v.setBackground(Tiles.rounded(v.getContext(),
-                            hasFocus ? 0xFF2A2118 : 0,
+                            hasFocus ? 0x66FFFFFF : 0,
                             hasFocus ? 0xFFF2A33C : 0,
                             hasFocus ? 2 : 0, 6));
                 }
@@ -148,7 +150,7 @@ public class DashboardActivity extends Activity {
             refreshers[section] = refresh;
 
             TextView count = new TextView(this);
-            count.setTextColor(0xFF98A1AC);
+            count.setTextColor(0xFF3C4753);
             count.setTextSize(10);
             count.setGravity(Gravity.CENTER_HORIZONTAL);
             count.setText("\u2014");
