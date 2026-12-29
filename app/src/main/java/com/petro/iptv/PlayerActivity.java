@@ -12,7 +12,12 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.AdapterView;
+import android.widget.BaseAdapter;
+import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.media3.common.C;
@@ -48,6 +53,17 @@ public class PlayerActivity extends Activity {
 
     private PlayerView playerView;
     private TextView chTitle, chStatus, backHint, liveDelay;
+    private View controlBar, episodeOverlay;
+    private TextView episodeOverlayNow, seekHint;
+    private SeekRow seekRow;
+    private TextView seekNow, seekDur;
+    private LinearLayout barButtons;
+    private TextView pauseButton;
+    private boolean scrubbing;
+    private long scrubTarget;
+    private ListView episodeOverlayList;
+    private long lastSeekAt;
+    private final java.util.List<EpisodeRef> episodeRefs = new java.util.ArrayList<EpisodeRef>();
     private View overlay;
     private ExoPlayer player;
 
@@ -115,6 +131,42 @@ public class PlayerActivity extends Activity {
         overlay = findViewById(R.id.overlay);
         backHint = (TextView) findViewById(R.id.backHint);
         liveDelay = (TextView) findViewById(R.id.liveDelay);
+        controlBar = findViewById(R.id.controlBar);
+        episodeOverlay = findViewById(R.id.episodeOverlay);
+        episodeOverlayList = (ListView) findViewById(R.id.episodeOverlayList);
+        episodeOverlayNow = (TextView) findViewById(R.id.episodeOverlayNow);
+        seekHint = (TextView) findViewById(R.id.seekHint);
+        seekRow = (SeekRow) findViewById(R.id.seekRow);
+        seekNow = (TextView) findViewById(R.id.seekNow);
+        seekDur = (TextView) findViewById(R.id.seekDur);
+        barButtons = (LinearLayout) findViewById(R.id.barButtons);
+        seekRow.setListener(new SeekRow.Listener() {
+            public void onScrub(long target) {
+                scrubbing = true;
+                scrubTarget = target;
+                seekNow.setText(clock(target));
+                long dur = player == null ? 0 : player.getDuration();
+                showSeekHint(clock(target) + (dur > 0 ? " / " + clock(dur) : ""));
+                ui.removeCallbacks(commitScrub);
+                ui.postDelayed(commitScrub, 600);
+                ui.removeCallbacks(hideBarSoon);
+                ui.postDelayed(hideBarSoon, 7000);
+            }
+
+            public void onSeek(long target) {
+                onScrub(target);
+                ui.removeCallbacks(commitScrub);
+                commitScrub.run();
+            }
+        });
+        if (isLive()) {
+            seekRow.setVisibility(View.GONE);
+            seekRow.setFocusable(false);
+            seekNow.setVisibility(View.GONE);
+            seekDur.setVisibility(View.GONE);
+        }
+        buildControlBar();
+        loadEpisodeList();
 
         int id = getIntent().getIntExtra("id", 0);
         String name = getIntent().getStringExtra("name");
@@ -403,6 +455,7 @@ public class PlayerActivity extends Activity {
                 }
             } else {
                 liveDelay.setVisibility(View.GONE);
+                if (controlBar.getVisibility() == View.VISIBLE) refreshSeek();
             }
             ui.postDelayed(this, 1000);
         }
@@ -482,45 +535,329 @@ public class PlayerActivity extends Activity {
                 .show();
     }
 
+    /** One entry of the series, so the player can list them and move to the next. */
+    private static final class EpisodeRef {
+        int id, num, season;
+        String title, ext, seasonName;
+    }
+
+    private void loadEpisodeList() {
+        episodeRefs.clear();
+        String raw = getIntent().getStringExtra("episodeList");
+        if (raw == null || raw.isEmpty()) return;
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(raw);
+            for (int i = 0; i < arr.length(); i++) {
+                org.json.JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                EpisodeRef r = new EpisodeRef();
+                r.id = o.optInt("id");
+                r.title = o.optString("title");
+                r.ext = o.optString("ext", "mp4");
+                r.num = o.optInt("num");
+                r.season = o.optInt("season");
+                r.seasonName = o.optString("seasonName");
+                episodeRefs.add(r);
+            }
+        } catch (Exception ignored) {
+        }
+        if ("episode".equals(getIntent().getStringExtra("kind"))) {
+            EpisodeRef now = currentEpisode();
+            if (now != null) {
+                chTitle.setText("S" + now.season + " E" + now.num + "  \u00b7  " + now.title);
+            }
+        }
+    }
+
+    private EpisodeRef currentEpisode() {
+        int id = getIntent().getIntExtra("id", 0);
+        for (EpisodeRef r : episodeRefs) if (r.id == id) return r;
+        return null;
+    }
+
+    private void playEpisode(EpisodeRef r) {
+        Intent i = new Intent(this, PlayerActivity.class);
+        i.putExtra("id", r.id);
+        i.putExtra("name", r.title);
+        i.putExtra("kind", "episode");
+        i.putExtra("ext", r.ext);
+        i.putExtra("seriesName", getIntent().getStringExtra("seriesName"));
+        i.putExtra("episodeList", getIntent().getStringExtra("episodeList"));
+        startActivity(i);
+        finish();
+    }
+
+    private void playNextEpisode() {
+        EpisodeRef now = currentEpisode();
+        if (now == null) return;
+        int at = episodeRefs.indexOf(now);
+        if (at >= 0 && at + 1 < episodeRefs.size()) playEpisode(episodeRefs.get(at + 1));
+    }
+
+    /** The bar he opens with MENU: only what fits the thing he is watching. */
+    private void buildControlBar() {
+        LinearLayout bar = barButtons;
+        bar.removeAllViews();
+        pauseButton = addBarButton(bar, getString(R.string.pause), new Runnable() {
+            public void run() {
+                if (player == null) return;
+                player.setPlayWhenReady(!player.getPlayWhenReady());
+                pauseButton.setText(player.getPlayWhenReady() ? R.string.pause : R.string.play);
+            }
+        }, false);
+        addBarButton(bar, getString(R.string.stop), new Runnable() {
+            public void run() { stopPlayback(); }
+        }, false);
+        addBarButton(bar, getString(R.string.audio), new Runnable() {
+            public void run() { chooseTrack(C.TRACK_TYPE_AUDIO); }
+        });
+        addBarButton(bar, getString(R.string.subtitles), new Runnable() {
+            public void run() { chooseTrack(C.TRACK_TYPE_TEXT); }
+        });
+        String kind = getIntent().getStringExtra("kind");
+        boolean film = "movie".equals(kind) || "episode".equals(kind) || "local".equals(kind);
+        if (film) {
+            addBarButton(bar, getString(R.string.download), new Runnable() {
+                public void run() { downloadCurrent(); }
+            });
+        }
+        if ("episode".equals(kind) && !episodeRefs.isEmpty()) {
+            addBarButton(bar, getString(R.string.episodes), new Runnable() {
+                public void run() { showEpisodes(); }
+            });
+            EpisodeRef now = currentEpisode();
+            int at = now == null ? -1 : episodeRefs.indexOf(now);
+            if (at >= 0 && at + 1 < episodeRefs.size()) {
+                addBarButton(bar, getString(R.string.next_episode), new Runnable() {
+                    public void run() { playNextEpisode(); }
+                });
+            }
+        }
+    }
+
+    /** Stops where he is, keeps the position, and goes back to the details screen. */
+    private void stopPlayback() {
+        savePosition();
+        if (player != null) player.stop();
+        finish();
+    }
+
+    private TextView addBarButton(LinearLayout bar, String label, final Runnable action) {
+        return addBarButton(bar, label, action, true);
+    }
+
+    private TextView addBarButton(LinearLayout bar, String label, final Runnable action, final boolean hide) {
+        TextView b = new TextView(this);
+        b.setText(label);
+        b.setTextSize(13);
+        b.setTextColor(0xFFECEFF3);
+        b.setPadding(Tiles.dp(this, 12), Tiles.dp(this, 8), Tiles.dp(this, 12), Tiles.dp(this, 8));
+        b.setFocusable(true);
+        b.setClickable(true);
+        b.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (hide) hideBar();
+                action.run();
+            }
+        });
+        b.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            public void onFocusChange(View v, boolean hasFocus) {
+                v.setBackground(Tiles.rounded(v.getContext(),
+                        hasFocus ? 0x1AFFFFFF : 0,
+                        hasFocus ? 0xFFFFFFFF : 0,
+                        hasFocus ? 3 : 0, 6));
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(Tiles.dp(this, 3), 0, Tiles.dp(this, 3), 0);
+        b.setLayoutParams(lp);
+        bar.addView(b);
+        return b;
+    }
+
+    private void toggleBar() {
+        if (controlBar.getVisibility() == View.VISIBLE) {
+            hideBar();
+            return;
+        }
+        if (pauseButton != null && player != null) {
+            pauseButton.setText(player.getPlayWhenReady() ? R.string.pause : R.string.play);
+        }
+        controlBar.setVisibility(View.VISIBLE);
+        refreshSeek();
+        if (!isLive()) seekRow.requestFocus();
+        else if (barButtons.getChildCount() > 0) barButtons.getChildAt(0).requestFocus();
+        ui.removeCallbacks(hideBarSoon);
+        ui.postDelayed(hideBarSoon, 7000);
+    }
+
+    private final Runnable hideBarSoon = new Runnable() {
+        public void run() {
+            if (scrubbing) {
+                ui.postDelayed(this, 3000);
+                return;
+            }
+            hideBar();
+        }
+    };
+
+    private void hideBar() {
+        if (scrubbing) {
+            scrubbing = false;
+            ui.removeCallbacks(commitScrub);
+            if (player != null && !isLive()) player.seekTo(scrubTarget);
+        }
+        controlBar.setVisibility(View.GONE);
+        ui.removeCallbacks(hideBarSoon);
+    }
+
+    /** The seek row follows the picture on its own, once a second, only while it is on screen. */
+    private void refreshSeek() {
+        if (player == null) return;
+        long dur = player.getDuration();
+        if (dur == C.TIME_UNSET || dur < 0) dur = 0;
+        if (!scrubbing) {
+            long pos = player.getCurrentPosition();
+            seekRow.setDuration(dur);
+            seekRow.setPosition(pos);
+            seekNow.setText(clock(pos));
+        }
+        seekDur.setText(dur > 0 ? clock(dur) : "");
+    }
+
+    private final Runnable commitScrub = new Runnable() {
+        public void run() {
+            scrubbing = false;
+            if (player != null && !isLive()) player.seekTo(scrubTarget);
+        }
+    };
+
+    private void downloadCurrent() {
+        final String kind = getIntent().getStringExtra("kind");
+        final String title = getIntent().getStringExtra("name");
+        DownloadItem item = new DownloadItem();
+        item.kind = kind;
+        item.streamId = getIntent().getIntExtra("id", 0);
+        item.name = title;
+        item.ext = getIntent().getStringExtra("ext");
+        item.created = System.currentTimeMillis();
+        if (DownloadStore.get(this).enqueue(item)) {
+            DownloadService.start(this, item.key());
+            chStatus.setText(R.string.download_queued);
+            overlay.setVisibility(View.VISIBLE);
+        }
+    }
+
+    /** Every episode of the series, with the one playing marked. */
+    private void showEpisodes() {
+        episodeOverlay.setVisibility(View.VISIBLE);
+        EpisodeRef now = currentEpisode();
+        episodeOverlayNow.setText(now == null ? "" : getString(R.string.now_playing) + "  S" + now.season
+                + " E" + now.num + "  \u00b7  " + now.title);
+        episodeOverlayList.setAdapter(new BaseAdapter() {
+            public int getCount() { return episodeRefs.size(); }
+
+            public Object getItem(int position) { return episodeRefs.get(position); }
+
+            public long getItemId(int position) { return position; }
+
+            public View getView(int position, View convertView, ViewGroup parent) {
+                LinearLayout row;
+                TextView text;
+                if (convertView instanceof LinearLayout) {
+                    row = (LinearLayout) convertView;
+                    text = (TextView) row.getChildAt(0);
+                } else {
+                    row = new LinearLayout(PlayerActivity.this);
+                    row.setOrientation(LinearLayout.VERTICAL);
+                    row.setPadding(Tiles.dp(PlayerActivity.this, 12), Tiles.dp(PlayerActivity.this, 9),
+                            Tiles.dp(PlayerActivity.this, 12), Tiles.dp(PlayerActivity.this, 9));
+                    text = new TextView(PlayerActivity.this);
+                    text.setTextSize(14);
+                    row.addView(text);
+                }
+                EpisodeRef r = episodeRefs.get(position);
+                EpisodeRef current = currentEpisode();
+                boolean here = current != null && current.id == r.id;
+                String label = "S" + r.season + " E" + r.num + "   " + r.title;
+                text.setText(here ? "\u00bb  " + label : label);
+                text.setTextColor(here ? 0xFFF2A33C : 0xFFECEFF3);
+                row.setBackgroundColor(here ? 0x33F2A33C : 0x00000000);
+                return row;
+            }
+        });
+        episodeOverlayList.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                episodeOverlay.setVisibility(View.GONE);
+                playEpisode(episodeRefs.get(position));
+            }
+        });
+        episodeOverlayList.requestFocus();
+        episodeOverlayList.setSelection(currentIndex());
+    }
+
+    private int currentIndex() {
+        EpisodeRef now = currentEpisode();
+        int at = now == null ? 0 : episodeRefs.indexOf(now);
+        return at < 0 ? 0 : at;
+    }
+
+    /** Right seeks forward, left back; a tap moves five seconds, holding adds up. */
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_MENU) {
-            final String kind = getIntent().getStringExtra("kind");
-            final String title = getIntent().getStringExtra("name");
-            if ("movie".equals(kind) || "episode".equals(kind)) {
-                new AlertDialog.Builder(this)
-                        .setTitle(title)
-                        .setItems(new CharSequence[]{getString(R.string.audio),
-                                        getString(R.string.subtitles), getString(R.string.download)},
-                                new DialogInterface.OnClickListener() {
-                                    public void onClick(DialogInterface d, int which) {
-                                        if (which == 0) { chooseTrack(C.TRACK_TYPE_AUDIO); return; }
-                                        if (which == 1) { chooseTrack(C.TRACK_TYPE_TEXT); return; }
-                                        DownloadItem item = new DownloadItem();
-                                        item.kind = kind;
-                                        item.streamId = getIntent().getIntExtra("id", 0);
-                                        item.name = title;
-                                        item.ext = getIntent().getStringExtra("ext");
-                                        item.created = System.currentTimeMillis();
-                                        if (DownloadStore.get(PlayerActivity.this).enqueue(item)) {
-                                            DownloadService.start(PlayerActivity.this, item.key());
-                                            chStatus.setText(R.string.download_queued);
-                                            overlay.setVisibility(View.VISIBLE);
-                                        }
-                                    }
-                                })
-                        .show();
-            } else {
-                new AlertDialog.Builder(this)
-                        .setTitle(R.string.download)
-                        .setMessage(R.string.live_no_download)
-                        .setPositiveButton(R.string.close, null)
-                        .show();
+        if (episodeOverlay != null && episodeOverlay.getVisibility() == View.VISIBLE) {
+            if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_MENU) {
+                episodeOverlay.setVisibility(View.GONE);
+                return true;
             }
+            return super.onKeyDown(keyCode, event);
+        }
+        if (player != null && !isLive()
+                && (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || keyCode == KeyEvent.KEYCODE_DPAD_LEFT)) {
+            long now = SystemClock.elapsedRealtime();
+            if (event.getRepeatCount() == 0 || now - lastSeekAt > 250) {
+                lastSeekAt = now;
+                boolean forward = keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+                long pos = player.getCurrentPosition();
+                long dur = player.getDuration();
+                long target = forward ? pos + 5000 : pos - 5000;
+                if (target < 0) target = 0;
+                if (dur > 0 && target > dur) target = dur;
+                player.seekTo(target);
+                showSeekHint((forward ? "+5s   " : "-5s   ") + clock(target)
+                        + (dur > 0 ? " / " + clock(dur) : ""));
+            }
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_MENU) {
+            toggleBar();
             return true;
         }
         return super.onKeyDown(keyCode, event);
     }
+
+    private String clock(long ms) {
+        long total = Math.max(0, ms) / 1000;
+        long h = total / 3600, m = (total % 3600) / 60, sec = total % 60;
+        return h > 0 ? String.format(Locale.US, "%d:%02d:%02d", h, m, sec)
+                : String.format(Locale.US, "%d:%02d", m, sec);
+    }
+
+    private void showSeekHint(String text) {
+        seekHint.setText(text);
+        seekHint.setVisibility(View.VISIBLE);
+        overlay.setVisibility(View.VISIBLE);
+        ui.removeCallbacks(hideSeekHint);
+        ui.postDelayed(hideSeekHint, 1400);
+    }
+
+    private final Runnable hideSeekHint = new Runnable() {
+        public void run() {
+            seekHint.setVisibility(View.GONE);
+            if (player != null && player.getPlaybackState() == Player.STATE_READY) overlay.setVisibility(View.GONE);
+        }
+    };
 
     private void releasePlayer() {
         ui.removeCallbacks(stallWatch);

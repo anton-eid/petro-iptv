@@ -171,7 +171,30 @@ public class SeriesActivity extends Activity {
         i.putExtra("name", e.title);
         i.putExtra("kind", "episode");
         i.putExtra("ext", e.ext);
+        i.putExtra("seriesName", getIntent().getStringExtra("name"));
+        i.putExtra("episodeList", episodeListJson());
         startActivity(i);
+    }
+
+    /** Every episode of the series, so the player can list them and move to the next one. */
+    private String episodeListJson() {
+        org.json.JSONArray arr = new org.json.JSONArray();
+        for (XtreamClient.Season season : seasons) {
+            for (XtreamClient.Episode e : season.episodes) {
+                org.json.JSONObject o = new org.json.JSONObject();
+                try {
+                    o.put("id", e.id);
+                    o.put("title", e.title);
+                    o.put("ext", e.ext);
+                    o.put("num", e.num);
+                    o.put("season", season.number);
+                    o.put("seasonName", season.name);
+                } catch (Exception ignored) {
+                }
+                arr.put(o);
+            }
+        }
+        return arr.toString();
     }
 
     private final class SeasonAdapter extends BaseAdapter {

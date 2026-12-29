@@ -74,6 +74,8 @@
     <string name="delete_download">Remove this download from the device?</string>
     <string name="download">Download</string>
     <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="stop">Stop</string>
     <string name="delete">Delete</string>
     <string name="download_queued">Downloading starts in a moment. You can close the app.</string>
     <string name="trying">Trying %1$s</string>
@@ -101,4 +103,7 @@
     <string name="languages_in_player">Choose in the player while it plays</string>
     <string name="continue_watching">Continue Watching</string>
     <string name="titles">titles</string>
+    
+    <string name="next_episode">Next episode</string>
+    <string name="now_playing">Now playing</string>
 </resources>

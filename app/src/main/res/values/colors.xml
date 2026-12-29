@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#FFF2F5F9</color>
-    <color name="panel">#B3101A24</color>
+    <!-- Flat dark system: #181D25 background, #232A34 surfaces, #2B333F lifted, white focus, one grey for second lines. -->
+    <color name="bg">#FF181D25</color>
+    <color name="panel">#FF232A34</color>
     <color name="accent">#FFF2A33C</color>
-    <color name="accent_dim">#FF8A5A1E</color>
+    <color name="accent_dim">#FFECEFF3</color>
     <color name="text">#FFECEFF3</color>
-    <color name="text_dim">#FFB7C0CB</color>
-    <color name="ink">#FF101820</color>
-    <color name="ink_dim">#FF3C4753</color>
+    <color name="text_dim">#FFA8B0BB</color>
+    <color name="ink">#FFECEFF3</color>
+    <color name="ink_dim">#FFA8B0BB</color>
     <color name="black">#FF000000</color>
 </resources>

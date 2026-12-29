@@ -80,8 +80,8 @@ public class DashboardActivity extends Activity {
         addTile(R.string.tab_live, R.drawable.ic_live, SEC_LIVE, true);
         addTile(R.string.tab_series, R.drawable.ic_series, SEC_SERIES, true);
         addTile(R.string.tab_movies, R.drawable.ic_movies, SEC_MOVIES, true);
-        addTile(R.string.settings, R.drawable.ic_settings, -1, false);
         addTile(R.string.downloads, R.drawable.ic_download, -3, false);
+        addTile(R.string.settings, R.drawable.ic_settings, -1, false);
         addTile(R.string.switch_profile, R.drawable.ic_profile, -2, false);
     }
 
@@ -99,7 +99,7 @@ public class DashboardActivity extends Activity {
         LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(
                 tilePx, tilePx);
         tile.setLayoutParams(tileLp);
-        tile.setBackground(Tiles.rounded(this, 0xCC101A24, 0x40FFFFFF, 1, 10));
+        tile.setBackground(Tiles.rounded(this, 0xFF232A34, 0, 0, 10));
         tile.setFocusable(true);
         tile.setClickable(true);
 
@@ -128,11 +128,12 @@ public class DashboardActivity extends Activity {
         });
         tile.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             public void onFocusChange(View v, boolean hasFocus) {
-                v.animate().scaleX(hasFocus ? 1.04f : 1f).scaleY(hasFocus ? 1.04f : 1f).setDuration(120).start();
+                v.setScaleX(hasFocus ? 1.07f : 1f);
+                v.setScaleY(hasFocus ? 1.07f : 1f);
                 v.setBackground(Tiles.rounded(v.getContext(),
-                        hasFocus ? 0x66FFFFFF : 0xCC101A24,
-                        hasFocus ? 0xFFF2A33C : 0x40FFFFFF,
-                        hasFocus ? 2 : 1, 10));
+                        hasFocus ? 0xFF2B333F : 0xFF232A34,
+                        hasFocus ? 0xFFFFFFFF : 0,
+                        hasFocus ? 3 : 0, 10));
             }
         });
         column.addView(tile);
@@ -153,7 +154,7 @@ public class DashboardActivity extends Activity {
             final TextView refresh = new TextView(this);
             refresh.setText(R.string.refresh);
             refresh.setTextSize(12);
-            refresh.setTextColor(0xFFF2A33C);
+            refresh.setTextColor(0xFFA8B0BB);
             refresh.setGravity(Gravity.CENTER_HORIZONTAL);
             LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
                     tilePx, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -168,8 +169,8 @@ public class DashboardActivity extends Activity {
             refresh.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                 public void onFocusChange(View v, boolean hasFocus) {
                     v.setBackground(Tiles.rounded(v.getContext(),
-                            hasFocus ? 0x66FFFFFF : 0,
-                            hasFocus ? 0xFFF2A33C : 0,
+                            hasFocus ? 0x1AFFFFFF : 0,
+                            hasFocus ? 0xFFFFFFFF : 0,
                             hasFocus ? 2 : 0, 6));
                 }
             });
@@ -177,10 +178,10 @@ public class DashboardActivity extends Activity {
             refreshers[section] = refresh;
 
             TextView count = new TextView(this);
-            count.setTextColor(0xFF3C4753);
+            count.setTextColor(0xFFA8B0BB);
             count.setTextSize(10);
             count.setGravity(Gravity.CENTER_HORIZONTAL);
-            count.setText("\u2014");
+            count.setText("");
             LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
                     tilePx, LinearLayout.LayoutParams.WRAP_CONTENT);
             cLp.topMargin = Tiles.dp(this, 3);

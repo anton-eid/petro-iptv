@@ -717,13 +717,10 @@ public class ChannelsActivity extends Activity {
                 box = new LinearLayout(ChannelsActivity.this);
                 box.setOrientation(LinearLayout.VERTICAL);
                 box.setGravity(Gravity.CENTER_HORIZONTAL);
-                box.setPadding(Tiles.dp(ChannelsActivity.this, 4), Tiles.dp(ChannelsActivity.this, 4),
-                        Tiles.dp(ChannelsActivity.this, 4), Tiles.dp(ChannelsActivity.this, 4));
-                box.setBackground(Tiles.rounded(ChannelsActivity.this, 0xCC101A24, 0x40FFFFFF, 1, 8));
+                box.setBackground(Tiles.rounded(ChannelsActivity.this, 0xFF232A34, 0, 0, 8));
 
                 FrameLayout posterBox = new FrameLayout(ChannelsActivity.this);
                 posterBox.setLayoutParams(new LinearLayout.LayoutParams(tileW(), tileH()));
-                posterBox.setBackground(Tiles.rounded(ChannelsActivity.this, 0xCC101A24, 0x40FFFFFF, 1, 8));
                 poster = new ImageView(ChannelsActivity.this);
                 poster.setLayoutParams(new FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -741,24 +738,40 @@ public class ChannelsActivity extends Activity {
 
                 label = new TextView(ChannelsActivity.this);
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+                        FrameLayout.LayoutParams.MATCH_PARENT, Tiles.dp(ChannelsActivity.this, 46));
                 lp.gravity = Gravity.BOTTOM;
                 label.setLayoutParams(lp);
                 label.setTextSize(12);
                 label.setTextColor(0xFFECEFF3);
                 label.setSingleLine(true);
                 label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                label.setGravity(Gravity.CENTER_HORIZONTAL);
+                label.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
                 label.setPadding(Tiles.dp(ChannelsActivity.this, 4), Tiles.dp(ChannelsActivity.this, 6),
                         Tiles.dp(ChannelsActivity.this, 4), Tiles.dp(ChannelsActivity.this, 6));
-                label.setBackgroundColor(0xC0000000);
+                // A fade that ends exactly where the artwork ends, never a black bar of its own.
+                android.graphics.drawable.GradientDrawable scrim =
+                        new android.graphics.drawable.GradientDrawable(
+                                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                                new int[]{0x00000000, 0x00000000, 0xB3000000, 0xE6000000});
+                scrim.setCornerRadius(Tiles.dp(ChannelsActivity.this, 8));
+                label.setBackground(scrim);
                 posterBox.addView(label);
 
                 progressBar = pb;
                 box.setTag(new TileHolder(poster, label, pb));
+                box.setFocusable(true);
+                box.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                    public void onFocusChange(View v, boolean hasFocus) {
+                        v.setScaleX(hasFocus ? 1.06f : 1f);
+                        v.setScaleY(hasFocus ? 1.06f : 1f);
+                        v.setBackground(Tiles.rounded(ChannelsActivity.this,
+                                hasFocus ? 0xFF2B333F : 0xFF232A34,
+                                hasFocus ? 0xFFFFFFFF : 0,
+                                hasFocus ? 3 : 0, 8));
+                    }
+                });
                 box.setLayoutParams(new AbsListView.LayoutParams(
-                        tileW() + Tiles.dp(ChannelsActivity.this, 6),
-                        tileH() + Tiles.dp(ChannelsActivity.this, 8)));
+                        tileW(), tileH()));
             }
             Object o = shown.get(position);
             String name = "";
