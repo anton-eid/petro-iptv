@@ -608,12 +608,8 @@ public class PlayerActivity extends Activity {
         addBarButton(bar, getString(R.string.stop), new Runnable() {
             public void run() { stopPlayback(); }
         }, false);
-        addBarButton(bar, getString(R.string.audio), new Runnable() {
-            public void run() { chooseTrack(C.TRACK_TYPE_AUDIO); }
-        });
-        addBarButton(bar, getString(R.string.subtitles), new Runnable() {
-            public void run() { chooseTrack(C.TRACK_TYPE_TEXT); }
-        });
+        // Audio track and Subtitles have no button any more. The track choice itself
+        // stays in the player: it still picks the remembered language for a title.
         String kind = getIntent().getStringExtra("kind");
         boolean film = "movie".equals(kind) || "episode".equals(kind) || "local".equals(kind);
         if (film) {
@@ -651,7 +647,7 @@ public class PlayerActivity extends Activity {
         b.setText(label);
         b.setTextSize(13);
         b.setTextColor(0xFFECEFF3);
-        b.setPadding(Tiles.dp(this, 12), Tiles.dp(this, 8), Tiles.dp(this, 12), Tiles.dp(this, 8));
+        b.setPadding(Tiles.dp(this, 20), Tiles.dp(this, 9), Tiles.dp(this, 20), Tiles.dp(this, 9));
         b.setFocusable(true);
         b.setClickable(true);
         b.setOnClickListener(new View.OnClickListener() {
@@ -670,7 +666,7 @@ public class PlayerActivity extends Activity {
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(Tiles.dp(this, 3), 0, Tiles.dp(this, 3), 0);
+        lp.setMargins(Tiles.dp(this, 8), 0, Tiles.dp(this, 8), 0);
         b.setLayoutParams(lp);
         bar.addView(b);
         return b;
