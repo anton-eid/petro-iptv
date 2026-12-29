@@ -3,6 +3,7 @@ package com.petro.iptv;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -35,6 +36,11 @@ public class CategoryActivity extends Activity {
     private final List<Object> items = new ArrayList<Object>();
     private TileAdapter adapter;
     private int section;
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(UiFit.wrap(base));
+    }
 
     @Override
     protected void onCreate(Bundle saved) {

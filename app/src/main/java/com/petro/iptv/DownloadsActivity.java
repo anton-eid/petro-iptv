@@ -39,6 +39,11 @@ public class DownloadsActivity extends Activity {
     };
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(UiFit.wrap(base));
+    }
+
+    @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         setContentView(R.layout.activity_downloads);

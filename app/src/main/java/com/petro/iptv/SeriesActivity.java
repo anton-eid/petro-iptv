@@ -3,6 +3,7 @@ package com.petro.iptv;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -11,6 +12,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
+import android.widget.Button;
 import android.widget.ListView;
 import android.widget.TextView;
 
@@ -35,6 +37,11 @@ public class SeriesActivity extends Activity {
     private EpisodeAdapter episodeAdapter;
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(UiFit.wrap(base));
+    }
+
+    @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = new Prefs(this);
@@ -49,6 +56,15 @@ public class SeriesActivity extends Activity {
         String name = getIntent().getStringExtra("name");
         seriesTitle = (TextView) findViewById(R.id.seriesTitle);
         episodeCount = (TextView) findViewById(R.id.episodeCount);
+        final Button favBtn = (Button) findViewById(R.id.favButton);
+        final int favId = getIntent().getIntExtra("id", 0);
+        setFavLabel(favBtn, prefs.isFav("series", favId));
+        favBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                prefs.toggleFav("series", favId, getIntent().getStringExtra("name"), "");
+                setFavLabel(favBtn, prefs.isFav("series", favId));
+            }
+        });
         seriesMeta = (TextView) findViewById(R.id.seriesMeta);
         seriesPlot = (TextView) findViewById(R.id.seriesPlot);
         seasonList = (ListView) findViewById(R.id.seasonList);
@@ -228,5 +244,10 @@ public class SeriesActivity extends Activity {
             v.setText(e.num + ".  " + e.title);
             return v;
         }
+    }
+
+    private void setFavLabel(Button b, boolean marked) {
+        b.setText(marked ? "\u2605  " + getString(R.string.favourite_remove)
+                : getString(R.string.favourite_add));
     }
 }

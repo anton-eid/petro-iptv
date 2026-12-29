@@ -3,6 +3,7 @@ package com.petro.iptv;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
@@ -73,6 +74,7 @@ public class ChannelsActivity extends Activity {
     private ResultAdapter resultAdapter;
 
     private int section = SEC_LIVE;
+    private int favCount;
     private int loadToken;
     private int currentCat = -1;
     private boolean catLoading;
@@ -88,6 +90,11 @@ public class ChannelsActivity extends Activity {
     private final Runnable runQuery = new Runnable() {
         public void run() { startSearch(); }
     };
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(UiFit.wrap(base));
+    }
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -143,6 +150,31 @@ public class ChannelsActivity extends Activity {
                 }
             }
         });
+        grid.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+            public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
+                if (position >= shown.size()) return false;
+                Object o = shown.get(position);
+                String key = favKey();
+                if (o instanceof XtreamClient.Channel) {
+                    XtreamClient.Channel c = (XtreamClient.Channel) o;
+                    prefs.toggleFav(key, c.id, c.name, c.icon);
+                } else if (o instanceof XtreamClient.VodItem) {
+                    XtreamClient.VodItem m = (XtreamClient.VodItem) o;
+                    prefs.toggleFav(key, m.id, m.name, m.poster);
+                } else if (o instanceof XtreamClient.SeriesItem) {
+                    XtreamClient.SeriesItem sr = (XtreamClient.SeriesItem) o;
+                    prefs.toggleFav(key, sr.id, sr.name, sr.cover);
+                } else if (o instanceof FavItem) {
+                    FavItem f = (FavItem) o;
+                    prefs.toggleFav(key, f.id, f.name, f.poster);
+                } else {
+                    return false;
+                }
+                refreshFavourites();
+                tileAdapter.notifyDataSetChanged();
+                return true;
+            }
+        });
         grid.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) { }
             public void onNothingSelected(AdapterView<?> parent) { }
@@ -178,7 +210,39 @@ public class ChannelsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        refreshFavourites();
         refreshContinue();
+    }
+
+    /** The section's own key for its favourites, so the three never mix. */
+    private String favKey() {
+        return section == SEC_MOVIES ? "movie" : section == SEC_SERIES ? "series" : "live";
+    }
+
+    /** Rows above the categories: Favourites first, then Continue Watching, each only when it has something. */
+    private int leads() {
+        return (favCount > 0 ? 1 : 0) + (continueCount > 0 ? 1 : 0);
+    }
+
+    private void refreshFavourites() {
+        int before = favCount;
+        favCount = prefs.favCount(favKey());
+        catAdapter.notifyDataSetChanged();
+        if (favCount == before) return;
+        int at = catList.getSelectedItemPosition();
+        if (favCount > 0 && at == 0) showFavourites();
+        else if (favCount == 0 && at == 0 && !cats.isEmpty()) showCategory(0);
+    }
+
+    private void showFavourites() {
+        String key = favKey();
+        java.util.List<FavItem> list = prefs.favItems(key);
+        catTitle.setText(R.string.favourites_title);
+        catCount.setText(list.size() + " " + getString(R.string.titles));
+        shown.clear();
+        shown.addAll(list);
+        tileAdapter.notifyDataSetChanged();
+        grid.setSelection(0);
     }
 
     /** The first rail entry, there only when this section has something half watched. */
@@ -278,11 +342,15 @@ public class ChannelsActivity extends Activity {
 
     /** One category: cached if it was seen in the last few moves, fetched otherwise. */
     private void showCategory(int position) {
-        if (continueCount > 0 && position == 0) {
+        if (favCount > 0 && position == 0) {
+            showFavourites();
+            return;
+        }
+        if (continueCount > 0 && position == (favCount > 0 ? 1 : 0)) {
             showContinue();
             return;
         }
-        int index = position - (continueCount > 0 ? 1 : 0);
+        int index = position - leads();
         if (index < 0 || index >= cats.size()) return;
         final XtreamClient.Category cat = cats.get(index);
         catTitle.setText(cat.name);
@@ -307,7 +375,7 @@ public class ChannelsActivity extends Activity {
 
     /** The request itself, 200ms after the focus stopped moving. */
     private void loadCategoryNow(final int position) {
-        int index = position - (continueCount > 0 ? 1 : 0);
+        int index = position - leads();
         if (index < 0 || index >= cats.size()) return;
         final XtreamClient.Category cat = cats.get(index);
         List<Object> hit = cache.get(cat.id);
@@ -388,6 +456,29 @@ public class ChannelsActivity extends Activity {
 
     /** A film opens its own screen, where Play and Download sit together. */
     private void open(Object o) {
+        if (o instanceof FavItem) {
+            FavItem f = (FavItem) o;
+            if ("movie".equals(f.kind)) {
+                Intent i = new Intent(this, FilmDetailActivity.class);
+                i.putExtra("kind", "movie");
+                i.putExtra("id", f.id);
+                i.putExtra("name", f.name);
+                i.putExtra("poster", f.poster);
+                startActivity(i);
+            } else if ("series".equals(f.kind)) {
+                Intent i = new Intent(this, SeriesActivity.class);
+                i.putExtra("id", f.id);
+                i.putExtra("name", f.name);
+                startActivity(i);
+            } else {
+                Intent i = new Intent(this, PlayerActivity.class);
+                i.putExtra("id", f.id);
+                i.putExtra("name", f.name);
+                i.putExtra("kind", "live");
+                startActivity(i);
+            }
+            return;
+        }
         if (o instanceof XtreamClient.VodItem) {
             XtreamClient.VodItem m = (XtreamClient.VodItem) o;
             Intent i = new Intent(this, FilmDetailActivity.class);
@@ -633,10 +724,10 @@ public class ChannelsActivity extends Activity {
     }
 
     private final class CatAdapter extends BaseAdapter {
-        public int getCount() { return cats.size() + (continueCount > 0 ? 1 : 0); }
+        public int getCount() { return cats.size() + leads(); }
 
         public Object getItem(int position) {
-            int index = position - (continueCount > 0 ? 1 : 0);
+            int index = position - leads();
             return index >= 0 && index < cats.size() ? cats.get(index) : null;
         }
 
@@ -668,12 +759,17 @@ public class ChannelsActivity extends Activity {
                 box.addView(count);
                 box.setTag(new TextView[]{name, count});
             }
-            if (continueCount > 0 && position == 0) {
+            if (favCount > 0 && position == 0) {
+                name.setText(R.string.favourites_title);
+                count.setText(favCount + " " + getString(R.string.titles));
+                return box;
+            }
+            if (continueCount > 0 && position == (favCount > 0 ? 1 : 0)) {
                 name.setText(R.string.continue_watching);
                 count.setText(continueCount + " " + getString(R.string.titles));
                 return box;
             }
-            int index = position - (continueCount > 0 ? 1 : 0);
+            int index = position - leads();
             if (index < 0 || index >= cats.size()) return box;
             XtreamClient.Category c = cats.get(index);
             name.setText(c.name);
@@ -687,11 +783,13 @@ public class ChannelsActivity extends Activity {
         final ImageView poster;
         final TextView label;
         final ProgressBar bar;
+        final TextView star;
 
-        TileHolder(ImageView poster, TextView label, ProgressBar bar) {
+        TileHolder(ImageView poster, TextView label, ProgressBar bar, TextView star) {
             this.poster = poster;
             this.label = label;
             this.bar = bar;
+            this.star = star;
         }
     }
 
@@ -706,12 +804,14 @@ public class ChannelsActivity extends Activity {
             LinearLayout box;
             ImageView poster;
             TextView label;
+            TextView star;
             ProgressBar progressBar = null;
             if (convertView instanceof LinearLayout && convertView.getTag() instanceof TileHolder) {
                 box = (LinearLayout) convertView;
                 TileHolder holder = (TileHolder) box.getTag();
                 poster = holder.poster;
                 label = holder.label;
+                star = holder.star;
                 progressBar = holder.bar;
             } else {
                 box = new LinearLayout(ChannelsActivity.this);
@@ -757,8 +857,19 @@ public class ChannelsActivity extends Activity {
                 label.setBackground(scrim);
                 posterBox.addView(label);
 
+                star = new TextView(ChannelsActivity.this);
+                FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                        Gravity.TOP | Gravity.RIGHT);
+                slp.topMargin = Tiles.dp(ChannelsActivity.this, 4);
+                slp.rightMargin = Tiles.dp(ChannelsActivity.this, 6);
+                star.setLayoutParams(slp);
+                star.setTextSize(14);
+                star.setTextColor(0xFFFFFFFF);
+                posterBox.addView(star);
+
                 progressBar = pb;
-                box.setTag(new TileHolder(poster, label, pb));
+                box.setTag(new TileHolder(poster, label, pb, star));
                 box.setFocusable(true);
                 box.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                     public void onFocusChange(View v, boolean hasFocus) {
@@ -776,6 +887,28 @@ public class ChannelsActivity extends Activity {
             Object o = shown.get(position);
             String name = "";
             String image = "";
+            boolean marked = false;
+            if (o instanceof ContinueStore.Item) {
+                ContinueStore.Item ci0 = (ContinueStore.Item) o;
+                marked = prefs.isFav(ci0.kind.equals("episode") ? "series" : "movie", ci0.id);
+            } else if (o instanceof XtreamClient.Channel) {
+                marked = prefs.isFav("live", ((XtreamClient.Channel) o).id);
+            } else if (o instanceof XtreamClient.VodItem) {
+                marked = prefs.isFav("movie", ((XtreamClient.VodItem) o).id);
+            } else if (o instanceof XtreamClient.SeriesItem) {
+                marked = prefs.isFav("series", ((XtreamClient.SeriesItem) o).id);
+            } else if (o instanceof FavItem) {
+                marked = true;
+            }
+            star.setText(marked ? "\u2605" : "");
+            if (o instanceof FavItem) {
+                FavItem f = (FavItem) o;
+                label.setText(f.name);
+                poster.setImageDrawable(null);
+                posters.load(f.poster, poster);
+                if (progressBar != null) progressBar.setVisibility(View.GONE);
+                return box;
+            }
             if (o instanceof ContinueStore.Item) {
                 ContinueStore.Item ci = (ContinueStore.Item) o;
                 label.setText(ci.name);
@@ -832,7 +965,7 @@ public class ChannelsActivity extends Activity {
                 XtreamClient.Channel c = (XtreamClient.Channel) o;
                 title.setText(c.name);
                 sub.setText(R.string.label_channel);
-                star.setText(prefs.isFav(c.id) ? "\u2605" : "");
+                star.setText(prefs.isFav("live", c.id) ? "\u2605" : "");
             } else if (o instanceof XtreamClient.VodItem) {
                 XtreamClient.VodItem m = (XtreamClient.VodItem) o;
                 title.setText(m.name);

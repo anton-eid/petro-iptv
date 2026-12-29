@@ -1,6 +1,7 @@
 package com.petro.iptv;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -22,6 +23,11 @@ public class LoginActivity extends Activity {
     private EditText serverField, userField, passField;
     private Button signIn;
     private TextView status;
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(UiFit.wrap(base));
+    }
 
     @Override
     protected void onCreate(Bundle saved) {

@@ -32,6 +32,11 @@ public class FilmDetailActivity extends Activity {
     };
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(UiFit.wrap(base));
+    }
+
+    @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         setContentView(R.layout.activity_detail);
@@ -50,6 +55,17 @@ public class FilmDetailActivity extends Activity {
         status = (TextView) findViewById(R.id.detailStatus);
         bar = (ProgressBar) findViewById(R.id.detailBar);
         playBtn = (Button) findViewById(R.id.playButton);
+        final Button favBtn = (Button) findViewById(R.id.favButton);
+        final int filmId = getIntent().getIntExtra("id", 0);
+        final Prefs favPrefs = new Prefs(this);
+        setFavLabel(favBtn, favPrefs.isFav("movie", filmId));
+        favBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                favPrefs.toggleFav("movie", filmId, getIntent().getStringExtra("name"),
+                        getIntent().getStringExtra("poster"));
+                setFavLabel(favBtn, favPrefs.isFav("movie", filmId));
+            }
+        });
         dlBtn = (Button) findViewById(R.id.downloadButton);
         ImageView art = (ImageView) findViewById(R.id.detailPoster);
 
@@ -225,5 +241,10 @@ public class FilmDetailActivity extends Activity {
         if (d.state == DownloadItem.DONE) dlBtn.setText(R.string.delete_download_short);
         else if (d.state == DownloadItem.RUNNING || d.state == DownloadItem.QUEUED) dlBtn.setText(R.string.cancel_download);
         else dlBtn.setText(R.string.download);
+    }
+
+    private void setFavLabel(Button b, boolean marked) {
+        b.setText(marked ? "\u2605  " + getString(R.string.favourite_remove)
+                : getString(R.string.favourite_add));
     }
 }

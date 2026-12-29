@@ -3,6 +3,7 @@ package com.petro.iptv;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -33,6 +34,11 @@ public class DashboardActivity extends Activity {
 
     private final TextView[] counts = new TextView[3];
     private final TextView[] refreshers = new TextView[3];
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(UiFit.wrap(base));
+    }
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -238,9 +244,9 @@ public class DashboardActivity extends Activity {
                 .setMessage(getString(R.string.signed_in_as) + "\n" + prefs.server() + "\n" + prefs.user()
                         + "\n\n" + getString(R.string.version) + " " + ver)
                 .setPositiveButton(R.string.close, null)
-                .setNeutralButton(R.string.downloads, new DialogInterface.OnClickListener() {
+                .setNeutralButton(R.string.screen_fit, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
-                        startActivity(new Intent(DashboardActivity.this, DownloadsActivity.class));
+                        startActivity(new Intent(DashboardActivity.this, ScreenFitActivity.class));
                     }
                 })
                 .show();

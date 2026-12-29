@@ -22,6 +22,11 @@ final class Prefs {
 
     String server() { return sp.getString("server", ""); }
 
+    /** How much of the interface to draw: 90 to 100 percent, so a cropping television keeps every edge. */
+    int fit() { return sp.getInt("fit", 100); }
+
+    void setFit(int pct) { sp.edit().putInt("fit", pct).apply(); }
+
     String user() { return sp.getString("user", ""); }
 
     String pass() { return sp.getString("pass", ""); }
@@ -100,37 +105,74 @@ final class Prefs {
         sp.edit().remove("server").remove("user").remove("pass").apply();
     }
 
-    private Set<String> favSet() {
-        return new HashSet<String>(sp.getStringSet("favs", Collections.<String>emptySet()));
+    /** Favourites are per section, so a film and a channel with the same number never collide. */
+    private Set<String> favSet(String section) {
+        String key = "fav-" + section;
+        Set<String> cur = sp.getStringSet(key, null);
+        if (cur == null) {
+            cur = new HashSet<String>();
+            if ("live".equals(section)) {
+                cur.addAll(sp.getStringSet("favs", Collections.<String>emptySet()));
+                sp.edit().putStringSet(key, cur).apply();
+            }
+        }
+        return new HashSet<String>(cur);
     }
 
-    boolean isFav(int id) {
-        for (String s : favSet()) {
+    boolean isFav(String section, int id) {
+        for (String s : favSet(section)) {
             if (s.startsWith(id + "\t")) return true;
         }
         return false;
     }
 
-    void toggleFav(int id, String name) {
-        Set<String> cur = favSet();
+    void toggleFav(String section, int id, String name, String poster) {
+        Set<String> cur = favSet(section);
         String hit = null;
         for (String s : cur) {
             if (s.startsWith(id + "\t")) hit = s;
         }
-        if (hit == null) cur.add(id + "\t" + name);
-        else cur.remove(hit);
-        sp.edit().putStringSet("favs", cur).apply();
+        if (hit == null) {
+            cur.add(id + "\t" + (name == null ? "" : name) + "\t" + (poster == null ? "" : poster));
+        } else {
+            cur.remove(hit);
+        }
+        sp.edit().putStringSet("fav-" + section, cur).apply();
     }
+
+    int favCount(String section) { return favSet(section).size(); }
+
+    /** Everything marked in a section, straight from the device, in name order. */
+    List<FavItem> favItems(String section) {
+        List<FavItem> out = new ArrayList<FavItem>();
+        for (String s : favSet(section)) {
+            String[] p = s.split("\t", 3);
+            if (p.length < 2) continue;
+            try {
+                out.add(new FavItem(Integer.parseInt(p[0]), p[1], p.length > 2 ? p[2] : "", section));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        Collections.sort(out, new Comparator<FavItem>() {
+            public int compare(FavItem a, FavItem b) {
+                return a.name.compareToIgnoreCase(b.name);
+            }
+        });
+        return out;
+    }
+
+    boolean isFav(int id) { return isFav("live", id); }
+
+    void toggleFav(int id, String name) { toggleFav("live", id, name, ""); }
 
     /** Favourites as channel objects, so they can be listed without touching the network. */
     List<XtreamClient.Channel> favChannels() {
         List<XtreamClient.Channel> out = new ArrayList<XtreamClient.Channel>();
-        for (String s : favSet()) {
-            int t = s.indexOf('\t');
-            if (t <= 0) continue;
+        for (String s : favSet("live")) {
+            String[] p = s.split("\t", 3);
+            if (p.length < 2) continue;
             try {
-                int id = Integer.parseInt(s.substring(0, t));
-                out.add(new XtreamClient.Channel(id, s.substring(t + 1), 0, ""));
+                out.add(new XtreamClient.Channel(Integer.parseInt(p[0]), p[1], 0, p.length > 2 ? p[2] : ""));
             } catch (NumberFormatException ignored) {
             }
         }

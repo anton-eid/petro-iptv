@@ -3,6 +3,7 @@ package com.petro.iptv;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -61,6 +62,9 @@ public class PlayerActivity extends Activity {
     private TextView pauseButton;
     private boolean scrubbing;
     private long scrubTarget;
+    private LinearLayout autoBox;
+    private TextView autoText;
+    private int autoLeft;
     private ListView episodeOverlayList;
     private long lastSeekAt;
     private final java.util.List<EpisodeRef> episodeRefs = new java.util.ArrayList<EpisodeRef>();
@@ -115,6 +119,11 @@ public class PlayerActivity extends Activity {
             backHint.setVisibility(View.GONE);
         }
     };
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(UiFit.wrap(base));
+    }
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -254,6 +263,8 @@ public class PlayerActivity extends Activity {
                 } else if (state == Player.STATE_BUFFERING) {
                     chStatus.setText("Buffering\u2026");
                     overlay.setVisibility(View.VISIBLE);
+                } else if (state == Player.STATE_ENDED) {
+                    startCountdown();
                 }
             }
         });
@@ -458,6 +469,83 @@ public class PlayerActivity extends Activity {
                 if (controlBar.getVisibility() == View.VISIBLE) refreshSeek();
             }
             ui.postDelayed(this, 1000);
+        }
+    };
+
+    /** The next episode starts on its own, with a countdown he can stop. */
+    private void startCountdown() {
+        if (!"episode".equals(getIntent().getStringExtra("kind")) || episodeRefs.isEmpty()) return;
+        EpisodeRef now = currentEpisode();
+        int at = now == null ? -1 : episodeRefs.indexOf(now);
+        if (at < 0 || at + 1 >= episodeRefs.size()) return;
+        if (autoBox == null) buildAutoBox();
+        autoLeft = 8;
+        autoText.setText(getString(R.string.next_in, autoLeft));
+        autoBox.setVisibility(View.VISIBLE);
+        autoBox.requestFocus();
+        ui.removeCallbacks(autoTick);
+        ui.postDelayed(autoTick, 1000);
+    }
+
+    private void buildAutoBox() {
+        autoBox = new LinearLayout(this);
+        autoBox.setOrientation(LinearLayout.HORIZONTAL);
+        autoBox.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        autoBox.setBackgroundResource(R.drawable.bar_bg);
+        autoBox.setPadding(Tiles.dp(this, 18), Tiles.dp(this, 12), Tiles.dp(this, 12), Tiles.dp(this, 12));
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
+        lp.bottomMargin = Tiles.dp(this, 26);
+        autoBox.setLayoutParams(lp);
+
+        autoText = new TextView(this);
+        autoText.setTextSize(15);
+        autoText.setTextColor(0xFFECEFF3);
+        autoBox.addView(autoText);
+
+        TextView cancel = new TextView(this);
+        cancel.setText(R.string.cancel_countdown);
+        cancel.setTextSize(15);
+        cancel.setTextColor(0xFFECEFF3);
+        cancel.setFocusable(true);
+        cancel.setClickable(true);
+        cancel.setPadding(Tiles.dp(this, 16), Tiles.dp(this, 8), Tiles.dp(this, 16), Tiles.dp(this, 8));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        clp.leftMargin = Tiles.dp(this, 18);
+        cancel.setLayoutParams(clp);
+        cancel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { stopCountdown(); }
+        });
+        cancel.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            public void onFocusChange(View v, boolean hasFocus) {
+                v.setBackground(Tiles.rounded(v.getContext(),
+                        hasFocus ? 0x1AFFFFFF : 0,
+                        hasFocus ? 0xFFFFFFFF : 0,
+                        hasFocus ? 3 : 0, 6));
+            }
+        });
+        autoBox.addView(cancel);
+        ((ViewGroup) findViewById(android.R.id.content)).addView(autoBox);
+    }
+
+    private void stopCountdown() {
+        ui.removeCallbacks(autoTick);
+        if (autoBox != null) autoBox.setVisibility(View.GONE);
+    }
+
+    private final Runnable autoTick = new Runnable() {
+        public void run() {
+            if (autoLeft > 0) {
+                autoLeft--;
+                autoText.setText(getString(R.string.next_in, autoLeft));
+                ui.postDelayed(this, 1000);
+                return;
+            }
+            stopCountdown();
+            playNextEpisode();
         }
     };
 

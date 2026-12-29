@@ -74,8 +74,15 @@
     <string name="delete_download">Remove this download from the device?</string>
     <string name="download">Download</string>
     <string name="play">Play</string>
+    <string name="screen_fit">Screen fit</string>
+    <string name="screen_fit_hint">Left and right shrink or grow everything. Make it smaller until nothing sits outside the white line, which is where your picture ends.</string>
+    <string name="smaller">Smaller</string>
+    <string name="bigger">Bigger</string>
+    <string name="favourites_title">Favourites</string>
     <string name="pause">Pause</string>
     <string name="stop">Stop</string>
+    <string name="next_in">Next episode in %1$d</string>
+    <string name="cancel_countdown">Cancel</string>
     <string name="delete">Delete</string>
     <string name="download_queued">Downloading starts in a moment. You can close the app.</string>
     <string name="trying">Trying %1$s</string>
